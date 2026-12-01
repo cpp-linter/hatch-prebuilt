@@ -1,0 +1,230 @@
+name: Monitor upstream releases
+
+# Checks whether the upstream project of a cpp-linter wheel repository has a
+# release newer than the one in the repository's version file, and opens (or
+# updates) a pull request that updates the version file when it does.
+#
+# With the cpp-linter-publisher GitHub App (the RELEASE_APP_CLIENT_ID variable
+# and the RELEASE_APP_PRIVATE_KEY secret, passed with `secrets: inherit`), the
+# App opens the pull request, so its CI runs, and turns on auto-merge: once
+# the checks that the branch rules require pass, it merges, and
+# release-drafter.yml (publish: true) publishes the release, which uploads the
+# wheels to PyPI. No one has to do anything. Without the App, the pull request
+# says what to do by hand.
+#
+# A repository whose pyproject.toml configures hatch-prebuilt's
+# static-binaries recipe needs no inputs: the defaults follow the static
+# binaries' index.json.
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: The upstream project's name, for the pull request, e.g. ccache or LLVM
+        type: string
+        required: false
+        default: LLVM
+      version-file:
+        description: >-
+          The file that holds the packaged version, e.g. ccache_version.txt.
+          Empty means the one that `python -m hatch_prebuilt info` names.
+        type: string
+        required: false
+        default: ""
+      latest-command:
+        description: >-
+          A command that prints the latest upstream version, e.g.
+          gh api repos/ccache/ccache/releases/latest --jq .tag_name.
+          A leading v is dropped. GH_TOKEN is set. Empty means the newest
+          version of the recipe's first tool in the static binaries' index.json.
+        type: string
+        required: false
+        default: ""
+      update-command:
+        description: >-
+          A command that updates the repository to the new upstream version in
+          $VERSION. Empty means `python -m hatch_prebuilt update` for a static
+          binaries recipe, then writing $VERSION to version-file.
+        type: string
+        required: false
+        default: ""
+      auto-merge:
+        description: Turn on auto-merge for the pull request, when the App opens it
+        type: boolean
+        required: false
+        default: true
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        description: The private key of the cpp-linter-publisher App
+        required: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check for a new ${{ inputs.name }} release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the branch
+      pull-requests: write # open the pull request
+    concurrency:
+      group: monitor-upstream-${{ github.repository }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Update the default branch, also when run by hand from another one.
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Read the recipe
+        id: recipe
+        env:
+          VERSION_FILE: ${{ inputs.version-file }}
+          LATEST_COMMAND: ${{ inputs.latest-command }}
+          UPDATE_COMMAND: ${{ inputs.update-command }}
+        run: |
+          # With version-file and latest-command, a caller needs no recipe:
+          # without update-command, the update only writes the version file.
+          if [ -n "$VERSION_FILE" ] && [ -n "$LATEST_COMMAND" ] && [ -z "$UPDATE_COMMAND" ]; then
+            UPDATE_COMMAND='echo "$VERSION" > "$VERSION_FILE"'
+          fi
+          if [ -z "$VERSION_FILE" ] || [ -z "$LATEST_COMMAND" ] || [ -z "$UPDATE_COMMAND" ]; then
+            python -m pip install --quiet --group build
+            python -m hatch_prebuilt info > "$RUNNER_TEMP/info.json"
+            cat "$RUNNER_TEMP/info.json"
+            if [ -z "$VERSION_FILE" ]; then
+              VERSION_FILE=$(jq -r '."version-file"' "$RUNNER_TEMP/info.json")
+            fi
+            tool=$(jq -r '."static-binaries-tools"[0] // empty' "$RUNNER_TEMP/info.json")
+            if [ -z "$tool" ] && [ -z "$LATEST_COMMAND" ]; then
+              echo "::error::Set latest-command: this is not a static binaries recipe"
+              exit 1
+            fi
+            # The commands below read TOOL and VERSION_FILE from the environment.
+            if [ -z "$LATEST_COMMAND" ]; then
+              LATEST_COMMAND='curl -fsSL https://cpp-linter.github.io/clang-tools-static-binaries/index.json | jq -r --arg tool "$TOOL" '"'"'[.versions[] | select(.tools[$tool]) | .version] | sort_by(split(".") | map(tonumber)) | last'"'"
+            fi
+            if [ -z "$UPDATE_COMMAND" ] && [ -n "$tool" ]; then
+              UPDATE_COMMAND='python -m hatch_prebuilt update && echo "$VERSION" > "$VERSION_FILE"'
+            elif [ -z "$UPDATE_COMMAND" ]; then
+              UPDATE_COMMAND='echo "$VERSION" > "$VERSION_FILE"'
+            fi
+          fi
+          {
+            echo "version-file=$VERSION_FILE"
+            echo "tool=${tool:-}"
+            echo "latest-command<<COMMAND_EOF"
+            echo "$LATEST_COMMAND"
+            echo "COMMAND_EOF"
+            echo "update-command<<COMMAND_EOF"
+            echo "$UPDATE_COMMAND"
+            echo "COMMAND_EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Compare with the latest ${{ inputs.name }} release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.name }}
+          VERSION_FILE: ${{ steps.recipe.outputs.version-file }}
+          TOOL: ${{ steps.recipe.outputs.tool }}
+          LATEST_COMMAND: ${{ steps.recipe.outputs.latest-command }}
+          UPDATE_COMMAND: ${{ steps.recipe.outputs.update-command }}
+        run: |
+          export TOOL VERSION_FILE
+          latest=$(bash -euo pipefail -c "$LATEST_COMMAND")
+          latest=${latest#v}
+          if ! [[ "$latest" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::Unexpected $NAME version '$latest'."
+            exit 1
+          fi
+          # Compare the upstream part of the packaged version: drop a .postN
+          # suffix and any packaging component beyond the upstream version.
+          packaged=$(cat "$VERSION_FILE")
+          packaged=${packaged%%.post*}
+          parts=$(echo "$latest" | tr -cd . | wc -c)
+          current=$(echo "$packaged" | cut -d. -f1-$((parts + 1)))
+          echo "Packaged: $current, latest $NAME release: $latest"
+          if [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "Up to date."
+            exit 0
+          fi
+          VERSION=$latest bash -euo pipefail -c "$UPDATE_COMMAND"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+          echo "branch=update-$(echo "$NAME" | tr '[:upper:] ' '[:lower:]-')" >> "$GITHUB_OUTPUT"
+
+      # The App's token makes GitHub start CI on the pull request, and lets
+      # auto-merge merge it as the App, which starts the workflows on main.
+      - name: Get a cpp-linter-publisher token
+        id: app
+        if: steps.latest.outputs.version != '' && vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # push the branch, merge
+          permission-pull-requests: write # open the pull request, turn on auto-merge
+
+      - name: Write the pull request body
+        if: steps.latest.outputs.version != ''
+        env:
+          NAME: ${{ inputs.name }}
+          VERSION: ${{ steps.latest.outputs.version }}
+          VERSION_FILE: ${{ steps.recipe.outputs.version-file }}
+          APP: ${{ steps.app.outputs.token != '' }}
+          AUTO_MERGE: ${{ inputs.auto-merge }}
+          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: |
+          {
+            echo "$NAME $VERSION is out. This updates \`$VERSION_FILE\` to it."
+            echo
+            if [ "$APP" = true ]; then
+              echo "The CI builds and tests the wheels of the new version. Merging this pull request publishes the v$VERSION release, which uploads the wheels to PyPI."
+              echo
+              if [ "$AUTO_MERGE" = true ]; then
+                echo "If the default branch requires status checks, this pull request merges itself when they pass. If not, the update workflow warns and a person merges it."
+              else
+                echo "Auto-merge is off for this repository: merge it when the checks pass."
+              fi
+            else
+              echo "1. Close and reopen this pull request: GitHub does not start CI on a pull request that a workflow opened. The CI builds and tests the wheels of the new version."
+              echo "2. Merge it. The release draft becomes v$VERSION."
+              echo "3. Publish the [draft release]($RELEASES) to upload the wheels to PyPI."
+            fi
+          } > "$RUNNER_TEMP/body.md"
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.latest.outputs.version != ''
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+          sign-commits: true
+          base: ${{ github.event.repository.default_branch }}
+          branch: ${{ steps.latest.outputs.branch }}
+          delete-branch: true
+          commit-message: "feat: update ${{ inputs.name }} to ${{ steps.latest.outputs.version }}"
+          title: "feat: update ${{ inputs.name }} to ${{ steps.latest.outputs.version }}"
+          body-path: ${{ runner.temp }}/body.md
+
+      # Auto-merge waits for the checks that the branch rules require. Without
+      # a required check it would merge before the CI has run, so it stays off.
+      - name: Turn on auto-merge
+        if: >-
+          inputs.auto-merge && steps.app.outputs.token != '' &&
+          steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          checks=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" \
+            --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$checks" = 0 ]; then
+            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand, or add the checks in a ruleset (see runbooks/one-time-setup.md in cpp-linter/wheels)."
+            exit 0
+          fi
+          gh pr merge "$PR" --auto --squash

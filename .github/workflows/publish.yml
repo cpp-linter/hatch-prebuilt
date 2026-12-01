@@ -1,9 +1,10 @@
 name: Upload Python Package
 
-# Publishing a GitHub release uploads the package to PyPI. Running this
-# workflow by hand on main uploads it to TestPyPI. Both use PyPI trusted
-# publishing (OIDC), so no API token is stored in this repository; the
-# publish jobs run in the "pypi" / "testpypi" environments.
+# Publishing a GitHub release uploads hatch-prebuilt, the only package in this
+# repository, to PyPI. Running this workflow by hand on main uploads it to
+# TestPyPI. Both use PyPI trusted publishing (OIDC), so no API token is stored
+# in this repository; the publish jobs run in the "pypi" / "testpypi"
+# environments.
 
 on:
   release:
@@ -30,7 +31,7 @@ jobs:
         with:
           enable-cache: false
       - name: Build the sdist and the wheel
-        run: uv build
+        run: uv build hatch-prebuilt --out-dir dist
       - name: Check the distributions
         run: uvx twine check --strict dist/*
       - name: Attest build provenance
