@@ -1,32 +1,28 @@
 # clang-include-cleaner
 
 [![PyPI](https://img.shields.io/pypi/v/clang-include-cleaner?labelColor=454a63&color=007ec6)](https://pypi.org/project/clang-include-cleaner/)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/clang-include-cleaner-wheel/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/clang-include-cleaner-wheel/actions/workflows/test.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
-A Python wheel of `clang-include-cleaner`, the LLVM-based tool that finds unused and missing
-`#include` directives in C++ source files.
+`clang-include-cleaner`, the LLVM tool that finds unused and missing `#include` directives in C
+and C++ files, as Python wheels on PyPI. One `pip install` gives you the command on Linux, macOS
+and Windows, x86_64 and arm64, with no LLVM installation needed.
 
-[Website](https://cpp-linter.github.io/) · [Get started](https://cpp-linter.github.io/getting-started/#just-the-clang-tools) · [Discussions](https://github.com/orgs/cpp-linter/discussions)
+[Website](https://cpp-linter.github.io/) ·
+[PyPI](https://pypi.org/project/clang-include-cleaner/) ·
+[Get started](https://cpp-linter.github.io/getting-started/#just-the-clang-tools) ·
+[Discussions](https://github.com/orgs/cpp-linter/discussions)
 
 ## Quick start
 
 ```bash
-pip install clang-include-cleaner
-```
-
-The wheel bundles the `clang-include-cleaner` binary and the clang builtin headers; no LLVM
-installation is required on the host machine.
-
-> [!TIP]
-> In CI, use `pipx run clang-include-cleaner` — no install needed.
-> [GitHub-hosted runners](https://github.com/actions/runner-images)
-> ship with `pipx` pre-installed.
-
-Verify:
-
-```bash
+pip install clang-include-cleaner        # or: uv tool install clang-include-cleaner
 clang-include-cleaner --version
 ```
+
+> [!TIP]
+> In CI, `pipx run clang-include-cleaner` needs no install step.
+> [GitHub-hosted runners](https://github.com/actions/runner-images) ship with `pipx`.
 
 ## Usage
 
@@ -49,24 +45,53 @@ clang-include-cleaner -p build --print=changes src/main.cpp
 - On macOS, set `SDKROOT=$(xcrun --show-sdk-path)` if the compile commands have no `-isysroot`
   and standard headers such as `<string>` are not found.
 
-Run `clang-include-cleaner --help` to see all available options. The clang-tidy check
+Run `clang-include-cleaner --help` for all options. The clang-tidy check
 [misc-include-cleaner](https://clang.llvm.org/extra/clang-tidy/checks/misc/include-cleaner.html)
 runs the same analysis.
 
-## Supported versions
+The wheel keeps the `clang-include-cleaner` executable and clang's builtin headers (`stddef.h` and
+the like) together in its package, where the tool finds the headers, and a small `clang-include-cleaner`
+command starts it. This works however you install it, including `uv tool install` and
+`pip install --user` on Windows.
 
-- PyPI has wheels for LLVM 22 and 23. `pip install clang-include-cleaner` installs the newest.
-- Wheels exist for Linux (x86-64, x86, ARM64 and ARMv7 with glibc; x86-64, x86 and ARMv7 with
-  musl), macOS (x86-64 and ARM64) and Windows (x86-64 and x86). On other platforms pip builds
-  the source distribution, which downloads and compiles LLVM.
-- For other LLVM versions, the
-  [static binaries](https://github.com/cpp-linter/clang-tools-static-binaries/releases) include
-  clang-include-cleaner for LLVM 18 to 23.
+## Supported platforms
+
+| Platform | Architecture | Wheel tag |
+|----------|-------------|-----------|
+| **Linux** (glibc 2.17+ and musl) | x86_64 | `manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64` |
+| **Linux** (glibc 2.17+ and musl) | aarch64 | `manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64` |
+| **macOS** 15+ | Intel (x86_64) | `macosx_15_0_x86_64` |
+| **macOS** 11+ | Apple Silicon (arm64) | `macosx_11_0_arm64` |
+| **Windows** | x86_64 | `win_amd64` |
+| **Windows** | ARM64 | `win_arm64` |
+
+The Linux binaries are fully static, so one wheel works on both glibc and musl distributions.
+The macOS tags carry the minimum macOS version that the binaries declare.
+
+The wheel version is the LLVM version, for example `23.1.6`. A packaging-only fix is released as
+`23.1.6.1`. The static binaries have clang-include-cleaner for LLVM 18 to 23.
+
+## Where the binaries come from
+
+The wheels contain the `clang-include-cleaner` binary and clang's builtin headers from the
+[clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries) releases,
+unchanged. Those are built from the official LLVM source releases, with build provenance
+attestations. `sources.json` pins the SHA-512 of every file, and the build refuses any download
+that does not match.
+
+This is not an official LLVM project, so report problems with the tool itself
+[upstream](https://github.com/llvm/llvm-project/issues).
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/cpp-linter/clang-include-cleaner/blob/main/CONTRIBUTING.md) for development setup, build instructions, and the release process, and use [GitHub issues](https://github.com/cpp-linter/clang-include-cleaner/issues) for bug reports and feature requests.
+See the [contributing guide](https://github.com/cpp-linter/clang-include-cleaner-wheel/blob/main/CONTRIBUTING.md)
+and [open an issue](https://github.com/cpp-linter/clang-include-cleaner-wheel/issues) for packaging bugs
+and feature requests.
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see [LICENSE.md](https://github.com/cpp-linter/clang-include-cleaner/blob/main/LICENSE.md) for details. The `clang-include-cleaner` binary bundled in the wheels is part of the [LLVM Project](https://github.com/llvm/llvm-project/releases) and is licensed under the [Apache License 2.0 with LLVM Exceptions](https://github.com/llvm/llvm-project/blob/main/LICENSE.TXT).
+The build scripts and workflows in this repository are released under the
+[Apache License 2.0](https://github.com/cpp-linter/clang-include-cleaner-wheel/blob/main/LICENSE.md).
+LLVM, and so the wheels, are under the
+[Apache License 2.0 with LLVM Exceptions](https://llvm.org/LICENSE.txt); the wheels carry its
+license file.
