@@ -1,0 +1,299 @@
+"""Build Python wheels that install prebuilt executables unchanged.
+
+A wheel repository describes its tool in a small `hatch_build.py`: a
+:class:`Recipe` subclass that lists the platforms and says how to get the
+files for one version and platform. This package does the rest: picks the
+version and platform, checks every executable, works out the wheel tag, and
+gives hatchling the files, so pip and uv install the executables unchanged
+into the environment's bin/ (Scripts\\ on Windows), with no Python wrapper in
+between::
+
+    # hatch_build.py
+    from pathlib import Path
+    from hatch_prebuilt import Platform, Recipe, Staged
+
+    class MyTool(Recipe):
+        name = "mytool"
+        version_file = "mytool_version.txt"
+        platform_variable = "MYTOOL_PLATFORM"
+        platforms = (Platform("linux-x86_64", "manylinux_2_17_x86_64", "elf-x86_64", "linux", "x86_64"),)
+
+        def stage(self, platform, version):
+            ...
+            return Staged(scripts={"mytool": binary}, licenses={"LICENSE": text})
+
+    RECIPE = MyTool(Path(__file__).parent)
+    get_metadata_hook, get_build_hook = RECIPE.hooks()
+
+    if __name__ == "__main__":
+        raise SystemExit(RECIPE.main())
+
+and pyproject.toml enables both hooks::
+
+    [project]
+    dynamic = ["version"]
+    license-files = ["upstream/LICENSE"]
+
+    [tool.hatch.metadata.hooks.custom]
+    [tool.hatch.build.targets.wheel]
+    bypass-selection = true
+    [tool.hatch.build.targets.wheel.hooks.custom]
+
+`python hatch_build.py platforms` prints the platform names, one per line,
+for CI to build each one with ``<platform_variable>=<name> python -m build
+--wheel``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform as host
+import re
+import shutil
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from .binary import check_binary, extract, macos_tag
+from .download import cached_download, check_sha512, http_get, log, verify_minisign
+
+__all__ = [
+    "Platform",
+    "Recipe",
+    "Staged",
+    "cached_download",
+    "check_binary",
+    "check_sha512",
+    "extract",
+    "http_get",
+    "log",
+    "macos_tag",
+    "verify_minisign",
+]
+
+
+@dataclass(frozen=True)
+class Platform:
+    """One wheel: a platform the recipe has executables for."""
+
+    name: str
+    """The platform's name in the repository, e.g. ``linux-amd64``."""
+    tag: str
+    """The wheel's platform tag (a compressed tag set is fine). ``{macos}`` is
+    replaced with the minimum macOS version that the executables declare."""
+    check: str
+    """What every executable must be, see :func:`check_binary`."""
+    os: str
+    """``linux``, ``macos`` or ``windows``: picks the platform of the build
+    machine when no platform is given."""
+    arch: str
+    """``x86_64``, ``arm64``, ``riscv64``, ``s390x`` or ``universal`` (macOS)."""
+    extra: Mapping[str, Any] = field(default_factory=dict)
+    """Anything else the recipe needs, e.g. the upstream archive name."""
+
+    @property
+    def exe(self) -> str:
+        """The executable suffix: ``.exe`` on Windows."""
+        return ".exe" if self.os == "windows" else ""
+
+
+@dataclass
+class Staged:
+    """The files of one wheel, as :meth:`Recipe.stage` returns them."""
+
+    scripts: dict[str, bytes]
+    """Executables, by file name (with .exe on Windows), for bin/."""
+    licenses: dict[str, bytes] = field(default_factory=dict)
+    """License files, by file name. They are written to upstream/, where
+    pyproject.toml's ``license-files`` finds them."""
+    data: dict[str, bytes] = field(default_factory=dict)
+    """Other files, by path in the environment, e.g. share/man/man1/x.1."""
+
+
+class Recipe:
+    """What a wheel repository packages. Subclass it in hatch_build.py."""
+
+    name: str = ""
+    """The tool's name, for messages."""
+    version_file: str = ""
+    """The file that holds the wheel version, relative to the repository."""
+    version_variable: str = ""
+    """An environment variable that overrides the version file, so CI can
+    build other versions. Empty means the version file only."""
+    version_pattern: str = r"\d+(\.\d+)+(\.post\d+)?"
+    """What a wheel version looks like."""
+    platform_variable: str = ""
+    """The environment variable that names the platform to build."""
+    platforms: Sequence[Platform] = ()
+
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root).resolve()
+        self.stage_dir = self.root / "upstream"
+        self.cache = self.root / ".cache" / "downloads"
+
+    # --- what a recipe implements ------------------------------------------
+
+    def stage(self, platform: Platform, version: str) -> Staged:
+        """Download and verify the files of one version for one platform."""
+        raise NotImplementedError
+
+    def upstream_version(self, version: str) -> str:
+        """The upstream version inside a wheel version: 4.14.3.post1 -> 4.14.3."""
+        return version.split(".post")[0]
+
+    def commands(self) -> dict[str, Callable[[list[str]], int]]:
+        """Extra commands for ``python hatch_build.py <command> [args]``."""
+        return {}
+
+    # --- versions and platforms --------------------------------------------
+
+    def wheel_version(self) -> str:
+        version = os.environ.get(self.version_variable, "") if self.version_variable else ""
+        if not version:
+            version = (self.root / self.version_file).read_text().strip()
+        if not re.fullmatch(self.version_pattern, version):
+            raise ValueError(f"bad version {version!r} for {self.name}")
+        return version
+
+    def get_platform(self, name: str) -> Platform:
+        for platform in self.platforms:
+            if platform.name == name:
+                return platform
+        choices = ", ".join(p.name for p in self.platforms)
+        raise ValueError(f"{self.name} has no platform {name!r}; choose one of {choices}")
+
+    def host_platform(self) -> Platform:
+        machine = host.machine().lower()
+        arch = {"amd64": "x86_64", "aarch64": "arm64"}.get(machine, machine)
+        os_name = {"darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
+        if os_name.startswith("linux"):
+            os_name = "linux"
+        for platform in self.platforms:
+            if platform.os == os_name and platform.arch in (arch, "universal"):
+                return platform
+        raise ValueError(
+            f"{self.name} has no platform for this machine ({os_name} {arch}); "
+            f"set {self.platform_variable} to one of " + ", ".join(p.name for p in self.platforms)
+        )
+
+    def selected_platform(self) -> Platform:
+        name = os.environ.get(self.platform_variable, "") if self.platform_variable else ""
+        return self.get_platform(name) if name else self.host_platform()
+
+    # --- staging -------------------------------------------------------------
+
+    def build_stage(self, platform: Platform, version: str) -> str:
+        """Stage the files of one wheel in upstream/; return its platform tag."""
+        log(f"{self.name} {version} for {platform.name}")
+        if os.name == "nt" and platform.os != "windows":
+            # The wheel takes each file's mode from the file system, and
+            # Windows has no executable bit to give the scripts.
+            raise ValueError(
+                f"build the {platform.name} wheel on Linux or macOS: on Windows its "
+                "executables would lose their executable bit"
+            )
+        staged = self.stage(platform, version)
+        if not staged.scripts:
+            raise ValueError(f"{self.name}: no executables for {platform.name}")
+        minimums: set[str] = set()
+        for script, data in staged.scripts.items():
+            try:
+                minimum = check_binary(data, platform.check)
+            except ValueError as exc:
+                raise ValueError(f"{script} for {platform.name}: {exc}") from None
+            if minimum:
+                minimums.add(minimum)
+        tag = macos_tag(platform.tag, minimums)
+
+        shutil.rmtree(self.stage_dir, ignore_errors=True)
+        for subdir, files in (
+            ("bin", staged.scripts),
+            ("data", staged.data),
+            ("", staged.licenses),
+        ):
+            for name, data in files.items():
+                if ".." in Path(name).parts or Path(name).is_absolute():
+                    raise ValueError(f"unsafe path {name!r}")
+                path = self.stage_dir / subdir / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                if subdir == "bin":
+                    path.chmod(0o755)
+        manifest = {
+            "tag": tag,
+            "scripts": sorted(staged.scripts),
+            "data": sorted(staged.data),
+        }
+        (self.stage_dir / "wheel.json").write_text(json.dumps(manifest, indent=2))
+        return tag
+
+    # --- hatchling hooks ---------------------------------------------------
+
+    def hooks(self) -> tuple[Callable[[], type], Callable[[], type]]:
+        """The hatchling hooks, as ``get_metadata_hook, get_build_hook``.
+
+        hatchling is only imported when it asks for a hook, so
+        ``python hatch_build.py`` works without it.
+        """
+        return self._metadata_hook, self._build_hook
+
+    def _metadata_hook(self) -> type:
+        from hatchling.metadata.plugin.interface import MetadataHookInterface
+
+        recipe = self
+
+        class PrebuiltMetadataHook(MetadataHookInterface):
+            """Set the version and stage the files before hatchling reads
+            `license-files`."""
+
+            def update(self, metadata: dict) -> None:
+                version = recipe.wheel_version()
+                metadata["version"] = version
+                recipe.build_stage(recipe.selected_platform(), version)
+
+        return PrebuiltMetadataHook
+
+    def _build_hook(self) -> type:
+        from hatchling.builders.hooks.plugin.interface import BuildHookInterface
+
+        recipe = self
+
+        class PrebuiltBuildHook(BuildHookInterface):
+            """Put the staged files into the wheel."""
+
+            def initialize(self, version: str, build_data: dict) -> None:
+                if self.target_name != "wheel":
+                    raise RuntimeError(f"{recipe.name} is published as wheels only")
+                manifest_file = recipe.stage_dir / "wheel.json"
+                if not manifest_file.is_file():
+                    raise RuntimeError(f"{manifest_file} is missing; the metadata hook did not run")
+                manifest = json.loads(manifest_file.read_text())
+                build_data["pure_python"] = False
+                build_data["tag"] = f"py3-none-{manifest['tag']}"
+                for name in manifest["scripts"]:
+                    build_data["shared_scripts"][str(recipe.stage_dir / "bin" / name)] = name
+                for name in manifest["data"]:
+                    build_data["shared_data"][str(recipe.stage_dir / "data" / name)] = name
+
+        return PrebuiltBuildHook
+
+    # --- command line ------------------------------------------------------
+
+    def main(self, argv: list[str] | None = None) -> int:
+        """``python hatch_build.py platforms | <recipe command> [args]``."""
+        args = sys.argv[1:] if argv is None else argv
+        commands: dict[str, Callable[[list[str]], int]] = {
+            "platforms": self._print_platforms,
+            **self.commands(),
+        }
+        if not args or args[0] not in commands:
+            print(f"usage: python hatch_build.py {' | '.join(commands)}", file=sys.stderr)
+            return 2
+        return commands[args[0]](args[1:])
+
+    def _print_platforms(self, args: list[str]) -> int:
+        print("\n".join(p.name for p in self.platforms))
+        return 0
