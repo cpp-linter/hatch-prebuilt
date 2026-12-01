@@ -9,8 +9,18 @@ Build Python wheels that install prebuilt executables unchanged, with
 straight into the environment's `bin/` (`Scripts\` on Windows), with no Python wrapper in
 between, so starting it costs nothing extra.
 
+A tool that finds its own files through the path of its executable, such as clang's builtin
+headers in `../lib/clang/<major>/include`, sets `package` in its recipe instead. The wheel then
+keeps the executable and its files together in that Python package, and a small console script
+starts the executable (`os.execv` on Linux and macOS). That way the tool finds its files however
+it is installed, including `uv tool install` and `pip install --user` on Windows, which put the
+scripts away from the environment's other files. pyproject.toml then lists `scripts` in
+`project.dynamic`.
+
 The [cpp-linter](https://github.com/cpp-linter) wheel repositories use it:
 [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) (`ccache-bin`),
+[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements),
+[clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner),
 [llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) (`llvm-cov`) and
 [clangd-wheel](https://github.com/cpp-linter/clangd-wheel) (`clangd-bin`).
 
@@ -95,15 +105,17 @@ Then `python hatch_build.py platforms` lists the platforms, and
 `MYTOOL_PLATFORM=<platform> python -m build --wheel` builds one wheel, for any platform, on
 Linux or macOS (Windows cannot give the executables their executable bit). The shared
 [`binary-wheels.yml`](https://github.com/cpp-linter/.github/blob/main/.github/workflows/binary-wheels.yml)
-workflow builds and tests all of them, and
-[`templates/binary-wheel/`](https://github.com/cpp-linter/.github/tree/main/templates/binary-wheel)
-is a complete wheel repository to start from.
+workflow builds and tests all of them. To start a new wheel repository, copy
+[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements) for a tool from
+the static binaries, or [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) for a tool with
+its own upstream releases.
 
 Tools from the
 [clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)
 releases need even less: `hatch_prebuilt.static_binaries.StaticBinariesRecipe` knows the
 platforms, the file names and the SHA-512 pins in `sources.json`, so the recipe only names the
-tools.
+tools. With `resource_headers = True` (clangd, clang-include-cleaner) it adds clang's builtin
+headers and packages the tools as described above.
 
 ## Contributing
 

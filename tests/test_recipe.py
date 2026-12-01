@@ -1,5 +1,8 @@
 import json
 import os
+import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -144,3 +147,101 @@ def test_build_wheel(project, monkeypatch, platform, tag, script):
         assert "Root-Is-Purelib: false" in wheel_file
         assert not [n for n in names if n.endswith(".py")]
     assert json.loads((project / "upstream" / "wheel.json").read_text())["tag"] == tag
+
+
+class PackagedTool(FakeTool):
+    package = "faketool"
+
+
+@pytest.mark.parametrize(
+    "platform, script", [("linux-x86_64", "faketool"), ("windows-x86_64", "faketool.exe")]
+)
+def test_build_packaged_wheel(project, monkeypatch, platform, script):
+    from hatchling.builders.wheel import WheelBuilder
+
+    if os.name == "nt" and not platform.startswith("windows"):
+        pytest.skip("Windows builds only the Windows wheels")
+    (project / "pyproject.toml").write_text(
+        PYPROJECT.replace('dynamic = ["version"]', 'dynamic = ["version", "scripts"]')
+    )
+    (project / "hatch_build.py").write_text(
+        (project / "hatch_build.py").read_text().replace("FakeTool", "PackagedTool")
+    )
+    monkeypatch.setenv("FAKETOOL_PLATFORM", platform)
+    monkeypatch.syspath_prepend(str(Path(__file__).parent))
+    wheel = Path(next(WheelBuilder(str(project)).build(directory=str(project / "dist"))))
+    with zipfile.ZipFile(wheel) as archive:
+        names = set(archive.namelist())
+        assert f"faketool/data/bin/{script}" in names
+        assert archive.read(f"faketool/data/bin/{script}") == BINARIES[platform]
+        if not platform.startswith("windows"):
+            assert archive.getinfo(f"faketool/data/bin/{script}").external_attr >> 16 & 0o111
+        assert "faketool/data/share/man/man1/faketool.1" in names
+        assert "faketool/__init__.py" in names
+        assert not [n for n in names if ".data/" in n]
+        entry_points = archive.read("faketool_bin-1.2.3.dist-info/entry_points.txt").decode()
+        assert "faketool = faketool:faketool" in entry_points
+        wheel_file = archive.read("faketool_bin-1.2.3.dist-info/WHEEL").decode()
+        assert "Root-Is-Purelib: false" in wheel_file
+
+
+def test_packaged_wheel_needs_dynamic_scripts(project, monkeypatch):
+    from hatchling.builders.wheel import WheelBuilder
+
+    (project / "hatch_build.py").write_text(
+        (project / "hatch_build.py").read_text().replace("FakeTool", "PackagedTool")
+    )
+    monkeypatch.setenv("FAKETOOL_PLATFORM", "windows-x86_64")
+    monkeypatch.syspath_prepend(str(Path(__file__).parent))
+    with pytest.raises(ValueError, match='add "scripts" to project.dynamic'):
+        next(WheelBuilder(str(project)).build(directory=str(project / "dist")))
+
+
+def test_bad_package_name(project):
+    class BadPackage(FakeTool):
+        package = "fake-tool"
+
+    with pytest.raises(ValueError, match="not a Python package name"):
+        BadPackage(project).build_stage(PLATFORMS[2], "1.2.3")
+
+
+def test_launcher(tmp_path):
+    """The generated __init__.py starts the executable with the arguments and
+    exits with its exit code."""
+    from hatch_prebuilt import _launcher
+
+    package = tmp_path / "faketool"
+    (package / "data" / "bin").mkdir(parents=True)
+    if os.name == "nt":
+        # cmd.exe runs from any directory: it stands in for the tool.
+        script = "faketool.exe"
+        shutil.copy(
+            Path(os.environ["SystemRoot"]) / "System32" / "cmd.exe",
+            package / "data" / "bin" / script,
+        )
+        args = ["/c", "echo", "hello", "&", "exit", "3"]
+    else:
+        script = "faketool"
+        tool = package / "data" / "bin" / script
+        tool.write_text('#!/bin/sh\necho "$@"\nexit 3\n')
+        tool.chmod(0o755)
+        args = ["hello"]
+    (package / "__init__.py").write_text(_launcher("faketool", {script: b""}))
+    result = subprocess.run(
+        [sys.executable, "-c", "import faketool; faketool.faketool()", *args],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 3, result.stderr
+    assert result.stdout.strip() == "hello"
+    sys.path.insert(0, str(tmp_path))
+    try:
+        import faketool
+
+        # The name and the return type of the 23.1.5 clang-include-cleaner wheels.
+        assert faketool.get_executable("faketool") == package / "data" / "bin" / script
+    finally:
+        sys.path.remove(str(tmp_path))
+        sys.modules.pop("faketool", None)

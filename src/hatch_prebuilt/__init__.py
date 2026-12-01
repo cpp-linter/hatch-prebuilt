@@ -6,7 +6,8 @@ files for one version and platform. This package does the rest: picks the
 version and platform, checks every executable, works out the wheel tag, and
 gives hatchling the files, so pip and uv install the executables unchanged
 into the environment's bin/ (Scripts\\ on Windows), with no Python wrapper in
-between::
+between. A tool that finds its own files next to it (clang's builtin headers)
+sets :attr:`Recipe.package` instead: see there::
 
     # hatch_build.py
     from pathlib import Path
@@ -128,6 +129,21 @@ class Recipe:
     platform_variable: str = ""
     """The environment variable that names the platform to build."""
     platforms: Sequence[Platform] = ()
+    package: str = ""
+    """A Python package name, for a tool that finds its own files through the
+    path of its executable, e.g. clang's builtin headers in
+    ``../lib/clang/<major>/include``.
+
+    By default the executables go to the environment's bin/ and the data
+    files to its root, and the tool finds them from there. But some
+    installers put the scripts somewhere else: ``uv tool install`` copies
+    them to ``~/.local/bin`` on Windows, and ``pip install --user`` on Windows
+    puts them under ``%APPDATA%\\Python\\Python3xx\\Scripts``, away from the
+    data. With a package, the executables go to ``<package>/data/bin/`` and
+    the data files to ``<package>/data/``, which always stay together, and
+    each executable gets a console script that starts it: ``os.execv`` on
+    Linux and macOS, so no Python process stays around, and a child process
+    on Windows. Data files of two such wheels can no longer clash either."""
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root).resolve()
@@ -209,9 +225,19 @@ class Recipe:
         tag = macos_tag(platform.tag, minimums)
 
         shutil.rmtree(self.stage_dir, ignore_errors=True)
+        if self.package:
+            if not self.package.isidentifier():
+                raise ValueError(f"{self.package!r} is not a Python package name")
+            bin_dir = f"package/{self.package}/data/bin"
+            data_dir = f"package/{self.package}/data"
+            launcher = self.stage_dir / "package" / self.package / "__init__.py"
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text(_launcher(self.name, staged.scripts), encoding="utf-8")
+        else:
+            bin_dir, data_dir = "bin", "data"
         for subdir, files in (
-            ("bin", staged.scripts),
-            ("data", staged.data),
+            (bin_dir, staged.scripts),
+            (data_dir, staged.data),
             ("", staged.licenses),
         ):
             for name, data in files.items():
@@ -220,15 +246,20 @@ class Recipe:
                 path = self.stage_dir / subdir / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-                if subdir == "bin":
+                if subdir == bin_dir:
                     path.chmod(0o755)
         manifest = {
             "tag": tag,
+            "package": self.package,
             "scripts": sorted(staged.scripts),
             "data": sorted(staged.data),
         }
         (self.stage_dir / "wheel.json").write_text(json.dumps(manifest, indent=2))
         return tag
+
+    def staged_scripts(self) -> list[str]:
+        """The executables staged by :meth:`build_stage`."""
+        return json.loads((self.stage_dir / "wheel.json").read_text())["scripts"]
 
     # --- hatchling hooks ---------------------------------------------------
 
@@ -253,6 +284,16 @@ class Recipe:
                 version = recipe.wheel_version()
                 metadata["version"] = version
                 recipe.build_stage(recipe.selected_platform(), version)
+                if recipe.package:
+                    if "scripts" not in metadata.get("dynamic", ()):
+                        raise ValueError(
+                            f"{recipe.name} installs its executables through console "
+                            'scripts: add "scripts" to project.dynamic in pyproject.toml'
+                        )
+                    metadata["scripts"] = {
+                        _command(name): f"{recipe.package}:{_function(name)}"
+                        for name in recipe.staged_scripts()
+                    }
 
         return PrebuiltMetadataHook
 
@@ -273,6 +314,12 @@ class Recipe:
                 manifest = json.loads(manifest_file.read_text())
                 build_data["pure_python"] = False
                 build_data["tag"] = f"py3-none-{manifest['tag']}"
+                if manifest["package"]:
+                    package = manifest["package"]
+                    build_data["force_include"][str(recipe.stage_dir / "package" / package)] = (
+                        package
+                    )
+                    return
                 for name in manifest["scripts"]:
                     build_data["shared_scripts"][str(recipe.stage_dir / "bin" / name)] = name
                 for name in manifest["data"]:
@@ -297,3 +344,52 @@ class Recipe:
     def _print_platforms(self, args: list[str]) -> int:
         print("\n".join(p.name for p in self.platforms))
         return 0
+
+
+def _command(script: str) -> str:
+    """The command of an executable: mytool.exe -> mytool."""
+    return script.removesuffix(".exe")
+
+
+def _function(script: str) -> str:
+    """The launcher function of an executable: clang-include-cleaner -> clang_include_cleaner."""
+    return re.sub(r"\W", "_", _command(script))
+
+
+def _launcher(name: str, scripts: Mapping[str, bytes]) -> str:
+    """The __init__.py of a package that holds the executables (Recipe.package)."""
+    functions = "".join(
+        f"\n\ndef {_function(script)}():\n    _run({json.dumps(script)})\n"
+        for script in sorted(scripts)
+    )
+    return f'''"""Start the {name} executables that this package holds in data/bin/.
+
+The console scripts of this package call these functions. Generated by
+hatch-prebuilt.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bin")
+
+
+def get_executable(name):
+    """The path of one of the executables in this package, by command name."""
+    suffix = ".exe" if sys.platform == "win32" and not name.endswith(".exe") else ""
+    return Path(BIN, name + suffix)
+
+
+def _run(script):
+    path = os.path.join(BIN, script)
+    args = [path] + sys.argv[1:]
+    if sys.platform != "win32":
+        os.execv(path, args)
+    # Windows has no exec: run the executable as a child process. Ctrl+C
+    # reaches it directly, so this process waits for it to exit instead.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    sys.exit(subprocess.call(args))
+{functions}'''
