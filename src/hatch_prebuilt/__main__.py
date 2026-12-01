@@ -4,8 +4,8 @@ wheel repository.
 The recipe is the one that pyproject.toml configures in
 ``[tool.hatch.metadata.hooks.prebuilt]``, or else ``RECIPE`` in the
 repository's hatch_build.py. ``info`` prints what CI needs as JSON,
-``platforms`` the platforms to build; a static binaries recipe adds
-``versions`` and ``update``.
+``platforms`` the platforms to build, ``release-notes [VERSION]`` the top of
+a GitHub release; a static binaries recipe adds ``versions`` and ``update``.
 """
 
 from __future__ import annotations
@@ -23,6 +23,15 @@ else:  # hatchling depends on tomli there
 
 
 def find_recipe(root: Path) -> Recipe:
+    recipe = _find_recipe(root)
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file() and not recipe.project:
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        recipe.project = data.get("project", {}).get("name", "")
+    return recipe
+
+
+def _find_recipe(root: Path) -> Recipe:
     pyproject = root / "pyproject.toml"
     config = None
     if pyproject.is_file():

@@ -150,6 +150,9 @@ class Recipe:
     macosx_deployment_target: str = ""
     """The oldest macOS that the macOS wheels run on, when it is newer than
     uv assumes, for CI's uv check."""
+    project: str = ""
+    """The project's name on PyPI, from pyproject.toml, for the release notes.
+    ``python -m hatch_prebuilt`` sets it."""
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root).resolve()
@@ -165,6 +168,17 @@ class Recipe:
     def upstream_version(self, version: str) -> str:
         """The upstream version inside a wheel version: 4.14.3.post1 -> 4.14.3."""
         return version.split(".post")[0]
+
+    def release_notes(self, version: str) -> str:
+        """The Markdown at the top of the GitHub release of a version."""
+        project = self.project or self.name
+        return (
+            f"Python wheels of `{self.name}` {self.upstream_version(version)}, repackaged"
+            " unchanged.\n\n"
+            f"```bash\npip install {project}=={version}\n```\n\n"
+            f"The wheels are on [PyPI](https://pypi.org/project/{project}/{version}/) and"
+            " attached below.\n"
+        )
 
     def commands(self) -> dict[str, Callable[[list[str]], int]]:
         """Extra commands for ``python hatch_build.py <command> [args]``."""
@@ -345,6 +359,7 @@ class Recipe:
         commands: dict[str, Callable[[list[str]], int]] = {
             "info": self._print_info,
             "platforms": self._print_platforms,
+            "release-notes": self._print_release_notes,
             **self.commands(),
         }
         if not args or args[0] not in commands:
@@ -365,6 +380,11 @@ class Recipe:
 
     def _print_info(self, args: list[str]) -> int:
         print(json.dumps(self.info(), indent=2))
+        return 0
+
+    def _print_release_notes(self, args: list[str]) -> int:
+        """``release-notes [VERSION]``, by default the wheel version."""
+        print(self.release_notes(args[0] if args else self.wheel_version()), end="")
         return 0
 
     def _print_platforms(self, args: list[str]) -> int:

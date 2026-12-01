@@ -56,21 +56,40 @@ def test_commands(project, capsys):
     assert "aarch64-pc-windows-msvc" in info["uv-targets"].split()
     assert info["macosx-deployment-target"] == "15.0"
     assert info["static-binaries-tools"] == ["clangd"]
+    assert main(["release-notes"], root=project) == 0
+    notes = capsys.readouterr().out
+    assert notes.startswith(
+        "Python wheels of `clangd` from [LLVM 23.1.6]"
+        "(https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6), repackaged"
+        " unchanged from the [static binaries release llvm-23.1.6]"
+    )
+    assert ", with clang's builtin headers.\n" in notes
+    assert "pip install clangd-bin==23.1.6\n" in notes
+    assert main(["release-notes", "23.1.6.1"], root=project) == 0
+    assert "clangd-bin/23.1.6.1/" in capsys.readouterr().out
     assert main(["nope"], root=project) == 2
     assert "usage: python -m hatch_prebuilt" in capsys.readouterr().err
 
 
 def test_hatch_build_fallback(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "mytool-bin"\n')
     (tmp_path / "hatch_build.py").write_text(
         "from pathlib import Path\n"
-        "from hatch_prebuilt.static_binaries import StaticBinariesRecipe\n"
-        "class Tool(StaticBinariesRecipe):\n"
-        "    name = 'clang-apply-replacements'\n"
-        "    tools = ('clang-apply-replacements',)\n"
+        "from hatch_prebuilt import Recipe\n"
+        "class Tool(Recipe):\n"
+        "    name = 'mytool'\n"
+        "    version_file = 'mytool_version.txt'\n"
         "RECIPE = Tool(Path(__file__).parent)\n"
     )
     assert main(["info"], root=tmp_path) == 0
-    assert json.loads(capsys.readouterr().out)["name"] == "clang-apply-replacements"
+    info = json.loads(capsys.readouterr().out)
+    assert info["name"] == "mytool"
+    assert info["version-file"] == "mytool_version.txt"
+    assert "static-binaries-tools" not in info
+    assert main(["release-notes", "1.2.3.post1"], root=tmp_path) == 0
+    notes = capsys.readouterr().out
+    assert notes.startswith("Python wheels of `mytool` 1.2.3, repackaged unchanged.")
+    assert "pip install mytool-bin==1.2.3.post1" in notes
 
 
 def test_no_recipe(tmp_path):

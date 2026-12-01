@@ -222,6 +222,23 @@ class StaticBinariesRecipe(Recipe):
             for tool in self.tools
         )
 
+    def release_notes(self, version: str) -> str:
+        """Where the files of the release come from, and how to install it."""
+        llvm = self.upstream_version(version)
+        entry = self.load_sources()["versions"][llvm]
+        tag = entry["tag"]
+        headers = ", with clang's builtin headers" if self.resource_headers else ""
+        project = self.project or self.name
+        return (
+            f"Python wheels of `{self.name}` from [LLVM {llvm}]"
+            f"(https://github.com/llvm/llvm-project/releases/tag/llvmorg-{llvm}), repackaged"
+            f" unchanged from the [static binaries release {tag}]"
+            f"(https://github.com/{REPOSITORY}/releases/tag/{tag}){headers}.\n\n"
+            f"```bash\npip install {project}=={version}\n```\n\n"
+            f"The wheels are on [PyPI](https://pypi.org/project/{project}/{version}/) and"
+            " attached below.\n"
+        )
+
     def info(self):
         """Also the tools, so CI can look for new releases of them in index.json."""
         return {**super().info(), "static-binaries-tools": list(self.tools)}
