@@ -372,14 +372,15 @@ import os
 import signal
 import subprocess
 import sys
+from pathlib import Path
 
 BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bin")
 
 
-def executable(name):
+def get_executable(name):
     """The path of one of the executables in this package, by command name."""
     suffix = ".exe" if sys.platform == "win32" and not name.endswith(".exe") else ""
-    return os.path.join(BIN, name + suffix)
+    return Path(BIN, name + suffix)
 
 
 def _run(script):

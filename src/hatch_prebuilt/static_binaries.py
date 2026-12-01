@@ -60,7 +60,10 @@ class StaticBinariesRecipe(Recipe):
     tool (``clang_include_cleaner/data/bin/`` and
     ``clang_include_cleaner/data/lib/clang/``), with console scripts that
     start them; see :attr:`Recipe.package`. pyproject.toml then lists
-    ``scripts`` in ``project.dynamic``.
+    ``scripts`` in ``project.dynamic``. Set ``package`` yourself when another
+    project already uses that import name: the clangd-bin wheel sets
+    ``package = "clangd_bin"``, because the clangd project on PyPI has a
+    ``clangd`` package.
     """
 
     tools: ClassVar[Sequence[str]] = ()

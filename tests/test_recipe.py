@@ -240,7 +240,8 @@ def test_launcher(tmp_path):
     try:
         import faketool
 
-        assert faketool.executable("faketool") == str(package / "data" / "bin" / script)
+        # The name and the return type of the 23.1.5 clang-include-cleaner wheels.
+        assert faketool.get_executable("faketool") == package / "data" / "bin" / script
     finally:
         sys.path.remove(str(tmp_path))
         sys.modules.pop("faketool", None)
