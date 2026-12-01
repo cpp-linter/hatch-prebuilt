@@ -115,7 +115,8 @@ def test_update_and_stage(tmp_path, release, capsys):
     # Windows can only build the Windows wheels (see test_recipe.py).
     for platform in [p for p in PLATFORMS if os.name != "nt" or p.os == "windows"]:
         tag = recipe.build_stage(platform, "23.1.6.1")
-        assert (tmp_path / "upstream" / "bin" / f"clangd{platform.exe}").read_bytes() == FAKE[
+        package = tmp_path / "upstream" / "package" / "clangd"
+        assert (package / "data" / "bin" / f"clangd{platform.exe}").read_bytes() == FAKE[
             platform.name
         ]
     assert tag == "win_arm64"
@@ -123,7 +124,10 @@ def test_update_and_stage(tmp_path, release, capsys):
         macos = recipe.get_platform("macos-amd64")
         assert recipe.build_stage(macos, "23.1.6") == "macosx_10_15_x86_64"
     assert (tmp_path / "upstream" / "LICENSE.TXT").is_file()
-    assert (tmp_path / "upstream" / "data" / "lib/clang/23/include/stddef.h").is_file()
+    # The headers stay next to the executable, in ../lib/clang/<major>/include.
+    assert (package / "data" / "lib/clang/23/include/stddef.h").is_file()
+    assert "def clangd():" in (package / "__init__.py").read_text()
+    assert recipe.package == "clangd"
 
     with pytest.raises(ValueError, match="not in sources.json"):
         recipe.stage(PLATFORMS[0], "22.1.0")

@@ -51,9 +51,16 @@ class StaticBinariesRecipe(Recipe):
     """Package some tools of one LLVM version from the static binaries.
 
     The wheel version is the LLVM version, optionally with a packaging
-    revision (23.1.6.1). Set ``tools`` (the first one names the package) and,
-    for clangd, ``resource_headers`` to add clang's builtin headers under
-    lib/clang/<major>/include, where clangd looks for them.
+    revision (23.1.6.1). Set ``tools`` and, for clangd or
+    clang-include-cleaner, ``resource_headers`` to add clang's builtin headers.
+
+    The tools find those headers in ``../lib/clang/<major>/include`` from
+    their own executable, so with ``resource_headers`` the wheel keeps the
+    tools and the headers together in a Python package named after the first
+    tool (``clang_include_cleaner/data/bin/`` and
+    ``clang_include_cleaner/data/lib/clang/``), with console scripts that
+    start them; see :attr:`Recipe.package`. pyproject.toml then lists
+    ``scripts`` in ``project.dynamic``.
     """
 
     tools: ClassVar[Sequence[str]] = ()
@@ -66,6 +73,11 @@ class StaticBinariesRecipe(Recipe):
     platform_variable = "LLVM_PLATFORM"
     version_pattern = r"\d+\.\d+\.\d+(\.[1-9]\d*)?"
     platforms = PLATFORMS
+
+    def __init__(self, root) -> None:
+        super().__init__(root)
+        if self.resource_headers and not self.package:
+            self.package = self.tools[0].replace("-", "_")
 
     @property
     def sources_file(self):
