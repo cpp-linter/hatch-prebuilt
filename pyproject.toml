@@ -26,6 +26,10 @@ dependencies = ["hatchling>=1.27"]
 # For recipes whose upstream signs its releases with minisign.
 minisign = ["cryptography>=42"]
 
+[project.entry-points.hatch]
+# The `prebuilt` metadata and build hooks, see hatch_prebuilt/plugin.py.
+prebuilt = "hatch_prebuilt.plugin"
+
 [project.urls]
 Source = "https://github.com/cpp-linter/hatch-prebuilt"
 Issues = "https://github.com/cpp-linter/hatch-prebuilt/issues"

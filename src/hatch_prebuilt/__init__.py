@@ -144,6 +144,12 @@ class Recipe:
     each executable gets a console script that starts it: ``os.execv`` on
     Linux and macOS, so no Python process stays around, and a child process
     on Windows. Data files of two such wheels can no longer clash either."""
+    uv_targets: Sequence[str] = ()
+    """``uv --python-platform`` targets that must each find one of the wheels,
+    for CI to check."""
+    macosx_deployment_target: str = ""
+    """The oldest macOS that the macOS wheels run on, when it is newer than
+    uv assumes, for CI's uv check."""
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root).resolve()
@@ -263,8 +269,46 @@ class Recipe:
 
     # --- hatchling hooks ---------------------------------------------------
 
+    def update_metadata(self, metadata: dict) -> None:
+        """The metadata hook: set the version and stage the files, before
+        hatchling reads ``license-files``."""
+        version = self.wheel_version()
+        metadata["version"] = version
+        self.build_stage(self.selected_platform(), version)
+        if self.package:
+            if "scripts" not in metadata.get("dynamic", ()):
+                raise ValueError(
+                    f"{self.name} installs its executables through console "
+                    'scripts: add "scripts" to project.dynamic in pyproject.toml'
+                )
+            metadata["scripts"] = {
+                _command(name): f"{self.package}:{_function(name)}"
+                for name in self.staged_scripts()
+            }
+
+    def initialize_build(self, target_name: str, build_data: dict) -> None:
+        """The build hook: put the files staged by the metadata hook into the wheel."""
+        if target_name != "wheel":
+            raise RuntimeError(f"{self.name or 'this project'} is published as wheels only")
+        manifest_file = self.stage_dir / "wheel.json"
+        if not manifest_file.is_file():
+            raise RuntimeError(f"{manifest_file} is missing; the metadata hook did not run")
+        manifest = json.loads(manifest_file.read_text())
+        build_data["pure_python"] = False
+        build_data["tag"] = f"py3-none-{manifest['tag']}"
+        if manifest["package"]:
+            package = manifest["package"]
+            build_data["force_include"][str(self.stage_dir / "package" / package)] = package
+            return
+        for name in manifest["scripts"]:
+            build_data["shared_scripts"][str(self.stage_dir / "bin" / name)] = name
+        for name in manifest["data"]:
+            build_data["shared_data"][str(self.stage_dir / "data" / name)] = name
+
     def hooks(self) -> tuple[Callable[[], type], Callable[[], type]]:
-        """The hatchling hooks, as ``get_metadata_hook, get_build_hook``.
+        """The hatchling hooks, as ``get_metadata_hook, get_build_hook``, for
+        a recipe in hatch_build.py. A recipe that pyproject.toml configures
+        uses the ``prebuilt`` hooks instead, see :mod:`hatch_prebuilt.plugin`.
 
         hatchling is only imported when it asks for a hook, so
         ``python hatch_build.py`` works without it.
@@ -277,23 +321,8 @@ class Recipe:
         recipe = self
 
         class PrebuiltMetadataHook(MetadataHookInterface):
-            """Set the version and stage the files before hatchling reads
-            `license-files`."""
-
             def update(self, metadata: dict) -> None:
-                version = recipe.wheel_version()
-                metadata["version"] = version
-                recipe.build_stage(recipe.selected_platform(), version)
-                if recipe.package:
-                    if "scripts" not in metadata.get("dynamic", ()):
-                        raise ValueError(
-                            f"{recipe.name} installs its executables through console "
-                            'scripts: add "scripts" to project.dynamic in pyproject.toml'
-                        )
-                    metadata["scripts"] = {
-                        _command(name): f"{recipe.package}:{_function(name)}"
-                        for name in recipe.staged_scripts()
-                    }
+                recipe.update_metadata(metadata)
 
         return PrebuiltMetadataHook
 
@@ -303,43 +332,40 @@ class Recipe:
         recipe = self
 
         class PrebuiltBuildHook(BuildHookInterface):
-            """Put the staged files into the wheel."""
-
             def initialize(self, version: str, build_data: dict) -> None:
-                if self.target_name != "wheel":
-                    raise RuntimeError(f"{recipe.name} is published as wheels only")
-                manifest_file = recipe.stage_dir / "wheel.json"
-                if not manifest_file.is_file():
-                    raise RuntimeError(f"{manifest_file} is missing; the metadata hook did not run")
-                manifest = json.loads(manifest_file.read_text())
-                build_data["pure_python"] = False
-                build_data["tag"] = f"py3-none-{manifest['tag']}"
-                if manifest["package"]:
-                    package = manifest["package"]
-                    build_data["force_include"][str(recipe.stage_dir / "package" / package)] = (
-                        package
-                    )
-                    return
-                for name in manifest["scripts"]:
-                    build_data["shared_scripts"][str(recipe.stage_dir / "bin" / name)] = name
-                for name in manifest["data"]:
-                    build_data["shared_data"][str(recipe.stage_dir / "data" / name)] = name
+                recipe.initialize_build(self.target_name, build_data)
 
         return PrebuiltBuildHook
 
     # --- command line ------------------------------------------------------
 
-    def main(self, argv: list[str] | None = None) -> int:
-        """``python hatch_build.py platforms | <recipe command> [args]``."""
+    def main(self, argv: list[str] | None = None, prog: str = "python hatch_build.py") -> int:
+        """``python hatch_build.py info | platforms | <recipe command> [args]``."""
         args = sys.argv[1:] if argv is None else argv
         commands: dict[str, Callable[[list[str]], int]] = {
+            "info": self._print_info,
             "platforms": self._print_platforms,
             **self.commands(),
         }
         if not args or args[0] not in commands:
-            print(f"usage: python hatch_build.py {' | '.join(commands)}", file=sys.stderr)
+            print(f"usage: {prog} {' | '.join(commands)}", file=sys.stderr)
             return 2
         return commands[args[0]](args[1:])
+
+    def info(self) -> dict[str, Any]:
+        """What CI needs to know to build and test the wheels."""
+        return {
+            "name": self.name,
+            "version-file": self.version_file,
+            "version-variable": self.version_variable,
+            "platform-variable": self.platform_variable,
+            "uv-targets": " ".join(self.uv_targets),
+            "macosx-deployment-target": self.macosx_deployment_target,
+        }
+
+    def _print_info(self, args: list[str]) -> int:
+        print(json.dumps(self.info(), indent=2))
+        return 0
 
     def _print_platforms(self, args: list[str]) -> int:
         print("\n".join(p.name for p in self.platforms))

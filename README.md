@@ -24,10 +24,60 @@ The [cpp-linter](https://github.com/cpp-linter) wheel repositories use it:
 [llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) (`llvm-cov`) and
 [clangd-wheel](https://github.com/cpp-linter/clangd-wheel) (`clangd-bin`).
 
-## What it does
+## Tools from the static binaries: pyproject.toml only
 
-A wheel repository describes its tool in `hatch_build.py`: which platforms it has, and how to
-download and verify the files of one version for one platform. hatch-prebuilt does the rest:
+For a tool from the
+[clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)
+releases, pyproject.toml is the whole recipe. hatch-prebuilt already knows the platforms, the file
+names and the SHA-512 pins in `sources.json`:
+
+```toml
+# pyproject.toml
+[build-system]
+requires = ["hatchling>=1.27", "hatch-prebuilt>=0.3,<1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clang-include-cleaner"
+dynamic = ["version", "scripts"]
+license-files = ["upstream/LICENSE.TXT"]
+
+[tool.hatch.metadata.hooks.prebuilt]
+recipe = "static-binaries"
+tools = ["clang-include-cleaner"]
+resource-headers = true  # clang's builtin headers, for clangd and clang-include-cleaner
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.hooks.prebuilt]
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `recipe` | `static-binaries` | Where the files come from |
+| `tools` | (required) | The executables to package |
+| `name` | the first tool | The name in messages |
+| `resource-headers` | `false` | Add clang's builtin headers and keep the tools with them in a package |
+| `package` | the first tool, `_` for `-` | That package's name, when another project uses the default one |
+| `min-major` | `12` | The oldest LLVM major version that `update` adds to `sources.json` |
+
+The version comes from `llvm_version.txt`, or `LLVM_VERSION` when it is set, and the platform
+from `LLVM_PLATFORM`, or the build machine:
+
+```bash
+python -m hatch_prebuilt update      # add new LLVM releases to sources.json
+python -m hatch_prebuilt versions    # the versions in sources.json
+python -m hatch_prebuilt platforms   # the platforms to build
+python -m hatch_prebuilt info        # what CI needs, as JSON
+LLVM_VERSION=22.1.8 LLVM_PLATFORM=windows-amd64 python -m build --wheel
+```
+
+## Other tools: a recipe in hatch_build.py
+
+A tool with its own upstream releases describes them in `hatch_build.py`: which platforms it has,
+and how to download and verify the files of one version for one platform. hatch-prebuilt does
+the rest:
 
 - picks the version (from a version file, or an environment variable so CI can build older
   versions) and the platform (from an environment variable, or the build machine);
@@ -39,8 +89,6 @@ download and verify the files of one version for one platform. hatch-prebuilt do
 
 It also has the download helpers the recipes share: retrying downloads, a download cache, SHA-512
 pins, minisign signatures (`hatch-prebuilt[minisign]`) and archive extraction.
-
-## A recipe
 
 ```python
 # hatch_build.py
@@ -85,7 +133,7 @@ if __name__ == "__main__":
 ```toml
 # pyproject.toml
 [build-system]
-requires = ["hatchling>=1.27", "hatch-prebuilt>=0.1,<1"]
+requires = ["hatchling>=1.27", "hatch-prebuilt>=0.3,<1"]
 build-backend = "hatchling.build"
 
 [project]
@@ -101,21 +149,17 @@ bypass-selection = true
 [tool.hatch.build.targets.wheel.hooks.custom]
 ```
 
-Then `python hatch_build.py platforms` lists the platforms, and
-`MYTOOL_PLATFORM=<platform> python -m build --wheel` builds one wheel, for any platform, on
-Linux or macOS (Windows cannot give the executables their executable bit). The shared
-[`binary-wheels.yml`](https://github.com/cpp-linter/.github/blob/main/.github/workflows/binary-wheels.yml)
-workflow builds and tests all of them. To start a new wheel repository, copy
-[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel) for a tool from
-the static binaries, or [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) for a tool with
-its own upstream releases.
+Then `python -m hatch_prebuilt platforms` (or `python hatch_build.py platforms`) lists the
+platforms, and `MYTOOL_PLATFORM=<platform> python -m build --wheel` builds one wheel, for any
+platform, on Linux or macOS (Windows cannot give the executables their executable bit).
 
-Tools from the
-[clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)
-releases need even less: `hatch_prebuilt.static_binaries.StaticBinariesRecipe` knows the
-platforms, the file names and the SHA-512 pins in `sources.json`, so the recipe only names the
-tools. With `resource_headers = True` (clangd, clang-include-cleaner) it adds clang's builtin
-headers and packages the tools as described above.
+## In CI
+
+The shared
+[`binary-wheels.yml`](https://github.com/cpp-linter/.github/blob/main/.github/workflows/binary-wheels.yml)
+workflow builds and tests every wheel. The
+[runbooks](https://github.com/cpp-linter/.github/tree/main/runbooks) in cpp-linter/.github say how
+to start a new wheel repository and how releases work.
 
 ## Contributing
 

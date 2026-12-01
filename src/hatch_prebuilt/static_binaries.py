@@ -2,8 +2,8 @@
 
 sources.json in the wheel repository pins the SHA-512 of every file the
 repository can package; the build refuses a download that does not match.
-``python hatch_build.py update`` adds the newest release of every LLVM major
-version from the static binaries' index.json to it, after checking the index
+``python -m hatch_prebuilt update`` adds the newest release of every LLVM
+major version from the static binaries' index.json to it, after checking the index
 against each release's SHA512SUMS. The releases are immutable, so entries
 already in sources.json never change.
 """
@@ -76,6 +76,18 @@ class StaticBinariesRecipe(Recipe):
     platform_variable = "LLVM_PLATFORM"
     version_pattern = r"\d+\.\d+\.\d+(\.[1-9]\d*)?"
     platforms = PLATFORMS
+    uv_targets = (
+        "x86_64-manylinux_2_17",
+        "aarch64-manylinux_2_17",
+        "x86_64-unknown-linux-musl",
+        "aarch64-unknown-linux-musl",
+        "x86_64-apple-darwin",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+        "aarch64-pc-windows-msvc",
+    )
+    # The x86_64 macOS binaries declare macOS 15.
+    macosx_deployment_target = "15.0"
 
     def __init__(self, root) -> None:
         super().__init__(root)
@@ -108,7 +120,7 @@ class StaticBinariesRecipe(Recipe):
         versions = self.load_sources()["versions"]
         if llvm not in versions:
             raise ValueError(
-                f"LLVM {llvm} is not in sources.json; run `python hatch_build.py update`"
+                f"LLVM {llvm} is not in sources.json; run `python -m hatch_prebuilt update`"
                 f" (known: {', '.join(versions)})"
             )
         entry = versions[llvm]
@@ -116,7 +128,7 @@ class StaticBinariesRecipe(Recipe):
         if not self._complete(entry, extras):
             raise ValueError(
                 f"sources.json does not pin every file of {', '.join(self.tools)} for LLVM"
-                f" {llvm}; run `python hatch_build.py update`"
+                f" {llvm}; run `python -m hatch_prebuilt update`"
             )
         tag, pins = entry["tag"], entry["files"][platform.name]
         major = llvm.split(".")[0]
@@ -192,7 +204,7 @@ class StaticBinariesRecipe(Recipe):
             "comment": (
                 "SHA-512 of the files packaged from the cpp-linter/clang-tools-static-"
                 "binaries releases, from its index.json. Written by "
-                "`python hatch_build.py update`."
+                "`python -m hatch_prebuilt update`."
             ),
             "tools": list(self.tools),
             "versions": dict(
