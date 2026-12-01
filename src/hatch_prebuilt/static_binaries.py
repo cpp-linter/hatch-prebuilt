@@ -222,6 +222,10 @@ class StaticBinariesRecipe(Recipe):
             for tool in self.tools
         )
 
+    def info(self):
+        """Also the tools, so CI can look for new releases of them in index.json."""
+        return {**super().info(), "static-binaries-tools": list(self.tools)}
+
     def commands(self):
         def versions(args: list[str]) -> int:
             print("\n".join(self.load_sources()["versions"]))

@@ -55,6 +55,7 @@ def test_commands(project, capsys):
     assert info["platform-variable"] == "LLVM_PLATFORM"
     assert "aarch64-pc-windows-msvc" in info["uv-targets"].split()
     assert info["macosx-deployment-target"] == "15.0"
+    assert info["static-binaries-tools"] == ["clangd"]
     assert main(["nope"], root=project) == 2
     assert "usage: python -m hatch_prebuilt" in capsys.readouterr().err
 
