@@ -29,7 +29,7 @@ Options:
   Python package for the tool, when its default (the tool's name with `_`) is taken too: clangd
   is `--project clangd-bin --package clangd_bin`.
 
-Then:
+Then, in the new repository (`cd ../clang-query-wheel`):
 
 1. In `README.md`, write the *Usage* section: one real example with its output.
 2. In `tests/smoke_test.py`, add a check that runs the tool on a small input. `--version` alone
@@ -42,7 +42,7 @@ Then:
    PATH="$PWD/.venv/bin:$PATH" .venv/bin/python tests/smoke_test.py --version "$(cat llvm_version.txt)"
    ```
 
-4. Push to `main`.
+Do not push yet: with the App, the first push releases, so PyPI must be ready for it.
 
 ## 3. PyPI
 
@@ -51,7 +51,7 @@ Add a [pending trusted publisher](https://pypi.org/manage/account/publishing/) o
 
 | Field | PyPI | TestPyPI |
 | --- | --- | --- |
-| Project name | the tool's name | the same |
+| Project name | the tool's name, or `--project` | the same |
 | Owner | `cpp-linter` | `cpp-linter` |
 | Repository | `<tool>-wheel` | `<tool>-wheel` |
 | Workflow | `publish.yml` | `publish.yml` |
@@ -64,8 +64,8 @@ if the App is not installed on all repositories.
 
 ## 5. The first release
 
-The push in step 2 drafts `v<version>`, and the App publishes it, which uploads the wheels to
-PyPI. Without the App, publish the draft by hand.
+Push to `main`. The push drafts `v<version>`, and the App publishes it, which uploads the wheels
+to PyPI. Without the App, publish the draft by hand.
 
 Then upload the wheels of the older LLVM versions in `sources.json`, see
 [release.md](release.md#wheels-of-older-versions). Finally, add the repository to the list in the

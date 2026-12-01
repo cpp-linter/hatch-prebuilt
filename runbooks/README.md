@@ -33,8 +33,10 @@ new upstream version without anyone:
 5. The release starts `publish.yml`, which tests the wheels again, attaches them to the release
    with build provenance attestations and uploads them to PyPI.
 
-If a step fails, it stops there and GitHub notifies the maintainers: a red pull request is never
-merged, and a version that is not merged is never released.
+If a step fails, it stops there and GitHub notifies the maintainers: a pull request whose required
+check fails is never merged, and a version that is not merged is never released. Only **All wheels
+pass** is required; pre-commit and the labels do not block the update, because it changes only
+`sources.json` and the version file.
 
 ## What a person does
 

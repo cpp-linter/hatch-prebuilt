@@ -86,6 +86,11 @@ jobs:
           LATEST_COMMAND: ${{ inputs.latest-command }}
           UPDATE_COMMAND: ${{ inputs.update-command }}
         run: |
+          # With version-file and latest-command, a caller needs no recipe:
+          # without update-command, the update only writes the version file.
+          if [ -n "$VERSION_FILE" ] && [ -n "$LATEST_COMMAND" ] && [ -z "$UPDATE_COMMAND" ]; then
+            UPDATE_COMMAND='echo "$VERSION" > "$VERSION_FILE"'
+          fi
           if [ -z "$VERSION_FILE" ] || [ -z "$LATEST_COMMAND" ] || [ -z "$UPDATE_COMMAND" ]; then
             python -m pip install --quiet --group build
             python -m hatch_prebuilt info > "$RUNNER_TEMP/info.json"
@@ -94,16 +99,18 @@ jobs:
               VERSION_FILE=$(jq -r '."version-file"' "$RUNNER_TEMP/info.json")
             fi
             tool=$(jq -r '."static-binaries-tools"[0] // empty' "$RUNNER_TEMP/info.json")
-            if [ -z "$tool" ] && { [ -z "$LATEST_COMMAND" ] || [ -z "$UPDATE_COMMAND" ]; }; then
-              echo "::error::Set latest-command and update-command: this is not a static binaries recipe"
+            if [ -z "$tool" ] && [ -z "$LATEST_COMMAND" ]; then
+              echo "::error::Set latest-command: this is not a static binaries recipe"
               exit 1
             fi
             # The commands below read TOOL and VERSION_FILE from the environment.
             if [ -z "$LATEST_COMMAND" ]; then
               LATEST_COMMAND='curl -fsSL https://cpp-linter.github.io/clang-tools-static-binaries/index.json | jq -r --arg tool "$TOOL" '"'"'[.versions[] | select(.tools[$tool]) | .version] | sort_by(split(".") | map(tonumber)) | last'"'"
             fi
-            if [ -z "$UPDATE_COMMAND" ]; then
+            if [ -z "$UPDATE_COMMAND" ] && [ -n "$tool" ]; then
               UPDATE_COMMAND='python -m hatch_prebuilt update && echo "$VERSION" > "$VERSION_FILE"'
+            elif [ -z "$UPDATE_COMMAND" ]; then
+              UPDATE_COMMAND='echo "$VERSION" > "$VERSION_FILE"'
             fi
           fi
           {
@@ -167,13 +174,20 @@ jobs:
           VERSION: ${{ steps.latest.outputs.version }}
           VERSION_FILE: ${{ steps.recipe.outputs.version-file }}
           APP: ${{ steps.app.outputs.token != '' }}
+          AUTO_MERGE: ${{ inputs.auto-merge }}
           RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
         run: |
           {
             echo "$NAME $VERSION is out. This updates \`$VERSION_FILE\` to it."
             echo
             if [ "$APP" = true ]; then
-              echo "The CI builds and tests the wheels of the new version. When the required checks pass, this pull request merges itself and the v$VERSION release is published, which uploads the wheels to PyPI."
+              echo "The CI builds and tests the wheels of the new version. Merging this pull request publishes the v$VERSION release, which uploads the wheels to PyPI."
+              echo
+              if [ "$AUTO_MERGE" = true ]; then
+                echo "If the default branch requires status checks, this pull request merges itself when they pass. If not, the update workflow warns and a person merges it."
+              else
+                echo "Auto-merge is off for this repository: merge it when the checks pass."
+              fi
             else
               echo "1. Close and reopen this pull request: GitHub does not start CI on a pull request that a workflow opened. The CI builds and tests the wheels of the new version."
               echo "2. Merge it. The release draft becomes v$VERSION."

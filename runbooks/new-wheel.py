@@ -21,6 +21,11 @@ from pathlib import Path
 TEMPLATE = Path(__file__).parent / "templates" / "static-binaries-wheel"
 
 
+def toml_text(value: str) -> str:
+    """value, escaped for the inside of a TOML basic string."""
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def render(text: str, values: dict[str, str]) -> str:
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)
@@ -91,16 +96,26 @@ def main() -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         if source.name == "LICENSE.md":
             shutil.copyfile(source, target)
+        elif source.name == "pyproject.toml.in":
+            toml_values = {key: toml_text(value) for key, value in values.items()}
+            # The recipe lines are TOML already.
+            toml_values["recipe"] = values["recipe"]
+            target.write_text(
+                render(source.read_text(encoding="utf-8"), toml_values),
+                encoding="utf-8",
+            )
         else:
             target.write_text(
                 render(source.read_text(encoding="utf-8"), values), encoding="utf-8"
             )
         print(f"wrote {target}")
 
+    pin = (
+        f"cd {out} && python -m hatch_prebuilt update, then write the newest version"
+        " it prints to llvm_version.txt"
+    )
     if args.no_update:
-        print(
-            "Next: python -m hatch_prebuilt update, then write the newest version to llvm_version.txt"
-        )
+        print(f"Next: {pin}")
         return 0
     (out / "llvm_version.txt").write_text("0.0.0\n")
     result = subprocess.run(
@@ -113,8 +128,8 @@ def main() -> int:
     if result.returncode != 0:
         print(result.stderr, file=sys.stderr)
         raise SystemExit(
-            "python -m hatch_prebuilt update failed: install hatch-prebuilt 0.3 or later"
-            " (pip install 'hatch-prebuilt>=0.3'), or pass --no-update"
+            "python -m hatch_prebuilt update failed. The files are written: install"
+            f" hatch-prebuilt 0.3 or later (pip install 'hatch-prebuilt>=0.3'), then {pin}"
         )
     versions = result.stdout.split()
     if not versions:
