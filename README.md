@@ -19,8 +19,8 @@ scripts away from the environment's other files. pyproject.toml then lists `scri
 
 The [cpp-linter](https://github.com/cpp-linter) wheel repositories use it:
 [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) (`ccache-bin`),
-[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements),
-[clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner),
+[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel),
+[clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner-wheel),
 [llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) (`llvm-cov`) and
 [clangd-wheel](https://github.com/cpp-linter/clangd-wheel) (`clangd-bin`).
 
@@ -106,7 +106,7 @@ Then `python hatch_build.py platforms` lists the platforms, and
 Linux or macOS (Windows cannot give the executables their executable bit). The shared
 [`binary-wheels.yml`](https://github.com/cpp-linter/.github/blob/main/.github/workflows/binary-wheels.yml)
 workflow builds and tests all of them. To start a new wheel repository, copy
-[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements) for a tool from
+[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel) for a tool from
 the static binaries, or [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) for a tool with
 its own upstream releases.
 
