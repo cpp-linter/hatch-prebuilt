@@ -1,0 +1,93 @@
+name: Prepare a wheel release
+
+# The release steps that the cpp-linter wheel repositories share, between
+# building the wheels (binary-wheels.yml) and uploading
+# them to PyPI: check that the release tag matches the built version, attest
+# the build provenance of the files, and attach them to the GitHub release.
+# The upload itself stays in each repository's publish.yml, because PyPI
+# trusted publishing does not work from inside a reusable workflow.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: >-
+          The version that was built. On a release, the tag must be v<version>.
+          Empty means the version in version-file.
+        type: string
+        required: false
+        default: ""
+      version-file:
+        description: The file that holds the version, when version is empty
+        type: string
+        required: false
+        default: ""
+      dist-artifacts:
+        description: >-
+          Pattern of the artifacts that hold the files for PyPI (wheels and
+          source distributions), e.g. wheels or artifacts-*
+        type: string
+        required: false
+        default: wheels
+      release-artifacts:
+        description: >-
+          Pattern of the artifacts that hold extra files for the GitHub release
+          only, e.g. the upstream source code. Empty means none.
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  release:
+    name: Attest and attach to the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attach the files to the release
+      id-token: write # build provenance attestations
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.version == ''
+        with:
+          persist-credentials: false
+      - name: Check the release tag
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ inputs.version }}
+          VERSION_FILE: ${{ inputs.version-file }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            VERSION=$(cat "$VERSION_FILE")
+          fi
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Release tag $TAG does not match the built version ($VERSION)"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.dist-artifacts }}
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.release-artifacts
+        with:
+          pattern: ${{ inputs.release-artifacts }}
+          merge-multiple: true
+          path: release
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      # Attach the files to the release before they are on PyPI.
+      - name: Attach the files to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$TAG" dist/* release/* --clobber

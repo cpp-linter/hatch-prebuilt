@@ -1,0 +1,111 @@
+name: Wheel repository automation
+
+# Everything a cpp-linter wheel repository runs besides building and testing
+# its wheels (binary-wheels.yml) and uploading them (its own publish.yml), in
+# one workflow that its automation.yml calls:
+#
+#   pull request          pre-commit, PR title check, labels
+#   push to main          pre-commit, release draft; publishes the release of
+#                         a new version (release-drafter.yml in cpp-linter/.github)
+#   schedule, by hand     new upstream release -> pull request (see
+#                         monitor-upstream.yml), stale issues
+#
+# The caller passes `secrets: inherit`, so the cpp-linter-publisher App can
+# open the update pull requests and publish the releases.
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: The upstream project's name, for the update pull request
+        type: string
+        required: false
+        default: LLVM
+      version-file:
+        description: The file that holds the wheel version
+        type: string
+        required: false
+        default: llvm_version.txt
+      latest-command:
+        description: See monitor-upstream.yml. Empty means the static binaries' index.json.
+        type: string
+        required: false
+        default: ""
+      update-command:
+        description: See monitor-upstream.yml. Empty means `python -m hatch_prebuilt update`.
+        type: string
+        required: false
+        default: ""
+      header-command:
+        description: >-
+          See release-drafter.yml. Empty means install notes for a wheel of
+          the static binaries, made from pyproject.toml and sources.json.
+        type: string
+        required: false
+        default: ""
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        description: The private key of the cpp-linter-publisher App
+        required: false
+
+permissions: {}
+
+jobs:
+  pre-commit:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: cpp-linter/.github/.github/workflows/pre-commit.yml@main
+
+  labels:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: cpp-linter/.github/.github/workflows/pr-labeler.yml@main
+
+  release:
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_name == github.event.repository.default_branch &&
+      github.repository_owner == 'cpp-linter'
+    permissions:
+      contents: write # draft the release
+      pull-requests: read
+    uses: cpp-linter/.github/.github/workflows/release-drafter.yml@main
+    with:
+      commitish: ${{ github.event.repository.default_branch }}
+      version-file: ${{ inputs.version-file }}
+      publish: true
+      # By default, the recipe writes the install notes (hatch-prebuilt 0.3).
+      header-command: >-
+        ${{ inputs.header-command || 'python3 -m venv "$RUNNER_TEMP/notes" >&2 &&
+        "$RUNNER_TEMP/notes/bin/python" -m pip install --quiet --upgrade pip >&2 &&
+        "$RUNNER_TEMP/notes/bin/python" -m pip install --quiet --group build >&2 &&
+        "$RUNNER_TEMP/notes/bin/python" -m hatch_prebuilt release-notes "$VERSION"' }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  update:
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.repository_owner == 'cpp-linter'
+    permissions:
+      contents: write # push the branch
+      pull-requests: write # open the pull request
+    uses: $/.github/workflows/monitor-upstream.yml
+    with:
+      name: ${{ inputs.name }}
+      version-file: ${{ inputs.version-file }}
+      latest-command: ${{ inputs.latest-command }}
+      update-command: ${{ inputs.update-command }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  stale:
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: cpp-linter/.github/.github/workflows/stale.yml@main

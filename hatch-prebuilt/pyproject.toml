@@ -31,12 +31,14 @@ minisign = ["cryptography>=42"]
 prebuilt = "hatch_prebuilt.plugin"
 
 [project.urls]
-Source = "https://github.com/cpp-linter/hatch-prebuilt"
-Issues = "https://github.com/cpp-linter/hatch-prebuilt/issues"
+Source = "https://github.com/cpp-linter/wheels/tree/main/hatch-prebuilt"
+Issues = "https://github.com/cpp-linter/wheels/issues"
 
 [tool.hatch.version]
-# The version comes from the release tag (v0.1.0 -> 0.1.0).
+# The version comes from the release tag (v0.1.0 -> 0.1.0) of cpp-linter/wheels,
+# whose only package this is.
 source = "vcs"
+raw-options = { root = ".." }
 
 [dependency-groups]
 test = ["pytest", "cryptography>=42"]
