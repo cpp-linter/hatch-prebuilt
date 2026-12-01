@@ -72,7 +72,7 @@ jobs:
     permissions:
       contents: write # draft the release
       pull-requests: read
-    uses: cpp-linter/.github/.github/workflows/release-drafter.yml@main
+    uses: cpp-linter/.github/.github/workflows/release-drafter.yml@claude/project-thread-9eq513
     with:
       commitish: ${{ github.event.repository.default_branch }}
       version-file: ${{ inputs.version-file }}
