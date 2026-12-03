@@ -1,0 +1,96 @@
+name: Upload Python Package
+
+# Publishing the GitHub release of a version uploads its wheels to PyPI. The
+# cpp-linter-publisher App publishes it when a new llvm_version.txt reaches
+# main (automation.yml); without the App, publish the release draft by hand. Running this workflow by hand on main uploads the
+# wheels of the versions it is given (default: llvm_version.txt) to TestPyPI,
+# or to PyPI with "pypi" checked: that is how the wheels of older LLVM
+# versions in sources.json are published. Both run the full test workflow
+# first. Only the uploads are here: PyPI trusted publishing does not work from
+# inside a shared workflow.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Wheel versions to upload, e.g. '21.1.8 22.1.8' (default: llvm_version.txt)"
+        required: false
+        default: ""
+      pypi:
+        description: "Upload to PyPI instead of TestPyPI"
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/test.yml
+    with:
+      # A release publishes the version of its tag, v23.1.6 -> 23.1.6.
+      versions: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.versions }}
+
+  release:
+    needs: test
+    if: github.event_name == 'release' && github.repository_owner == 'cpp-linter'
+    permissions:
+      contents: write # attach the files to the release
+      id-token: write # build provenance attestations
+      attestations: write
+    uses: cpp-linter/wheels/.github/workflows/wheel-release.yml@main
+    with:
+      version: ${{ needs.test.outputs.versions }}
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: test
+    if: >-
+      github.event_name == 'workflow_dispatch' && !inputs.pypi &&
+      github.ref == 'refs/heads/main' &&
+      github.repository_owner == 'cpp-linter'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/clangd-bin/
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheels
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [test, release]
+    # On a release, after the wheels are attached to it; by hand on main
+    # (with "pypi" checked), without a release.
+    if: >-
+      always() && needs.test.result == 'success' &&
+      github.repository_owner == 'cpp-linter' && (
+        (github.event_name == 'release' && needs.release.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.pypi &&
+         github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/clangd-bin/
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheels
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
