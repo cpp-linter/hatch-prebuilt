@@ -17,6 +17,13 @@ defaults below:
     runners = [{ name = "Linux x86_64", os = "ubuntu-latest" }, ...]
     containers = [{ name = "...", os = "...", image = "...", python = "..." }, ...]
     moved-from = "cpp-linter/clangd-wheel"  # where the earlier releases are
+
+    [[tool.wheels.extra-tests]]           # more smoke tests, on the build platform
+    name = "coverage with clang 18"
+    os = "ubuntu-24.04"
+    setup = "sudo apt-get install -y clang-18"
+    version = "18.1.8"                    # the wheel version to build and test
+    args = "--clang clang-18"             # for tests/smoke_test.py
 """
 
 from __future__ import annotations
@@ -77,7 +84,9 @@ KNOWN_KEYS = {
     "runners",
     "containers",
     "moved-from",
+    "extra-tests",
 }
+EXTRA_TEST_KEYS = {"name", "os", "setup", "version", "args"}
 
 
 @dataclass
@@ -139,6 +148,21 @@ class Package:
             "release-files-command": config.get("release-files-command", ""),
         }
 
+    def extra_tests(self) -> list[dict]:
+        """The package's extra smoke tests, as matrix entries for ci.yml."""
+        return [
+            {
+                "package": self.name,
+                "directory": self.directory,
+                "name": test["name"],
+                "os": test.get("os", "ubuntu-latest"),
+                "setup": test.get("setup", ""),
+                "version": test.get("version", ""),
+                "args": test.get("args", ""),
+            }
+            for test in self.config.get("extra-tests", [])
+        ]
+
     def problems(self) -> list[str]:
         """What is wrong with this package's directory, for the tests."""
         found = []
@@ -152,6 +176,11 @@ class Package:
         unknown = set(self.config) - KNOWN_KEYS
         if unknown:
             found.append(f"{self.directory}: unknown [tool.wheels] keys {sorted(unknown)}")
+        for test in self.config.get("extra-tests", []):
+            if "name" not in test or set(test) - EXTRA_TEST_KEYS:
+                found.append(
+                    f"{self.directory}: extra-tests need a name and only {EXTRA_TEST_KEYS}"
+                )
         if not (self.path / self.version_file).is_file():
             found.append(f"{self.directory}: no {self.version_file}")
         if not (self.path / "tests" / "smoke_test.py").is_file():
