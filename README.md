@@ -24,16 +24,19 @@ anyone.
 | --- | --- | --- |
 | [clang-include-cleaner-wheel](https://github.com/cpp-linter/clang-include-cleaner-wheel) | [clang-include-cleaner](https://pypi.org/project/clang-include-cleaner/) | clang-include-cleaner |
 | [clang-apply-replacements-wheel](https://github.com/cpp-linter/clang-apply-replacements-wheel) | [clang-apply-replacements](https://pypi.org/project/clang-apply-replacements/) | clang-apply-replacements |
+| [llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) | [llvm-cov](https://pypi.org/project/llvm-cov/) | llvm-cov, llvm-profdata |
 | [ccache-wheel](https://github.com/cpp-linter/ccache-wheel) | [ccache-bin](https://pypi.org/project/ccache-bin/) | ccache |
 
 [clangd-wheel](https://github.com/cpp-linter/clangd-wheel) and
-[llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) join with their first releases.
+[include-what-you-use-wheel](https://github.com/cpp-linter/include-what-you-use-wheel) join with
+their first releases.
 
 The LLVM tools come from the
 [clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)
 releases, unchanged, so such a repository needs only the tool's name in its `pyproject.toml`.
 A tool whose upstream publishes its own binaries, like ccache, says where they come from in a
-small `hatch_build.py`.
+small `hatch_build.py`. A tool with no binaries anywhere, like include-what-you-use, builds them
+in its own workflow and hands them to `binary-wheels.yml` as artifacts.
 
 A wheel repository is a `pyproject.toml`, the pinned `sources.json`, its version file, a README, a
 smoke test and three short workflows that call the ones here. To start one, see
