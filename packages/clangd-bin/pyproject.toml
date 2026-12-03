@@ -50,3 +50,8 @@ bypass-selection = true
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.wheel.hooks.prebuilt]
+
+# How this repository's CI builds, tests and releases the package; see
+# scripts/_packages.py. The defaults fit a tool from the static binaries.
+[tool.wheels]
+moved-from = "cpp-linter/clangd-wheel"

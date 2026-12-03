@@ -1,7 +1,7 @@
 # {{project}}
 
 [![PyPI](https://img.shields.io/pypi/v/{{project}}?labelColor=454a63&color=007ec6)](https://pypi.org/project/{{project}}/)
-[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/{{repo}}/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/{{repo}}/actions/workflows/test.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/ci.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/ci.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
 `{{tool}}`, {{summary}}, as Python wheels on PyPI. One `pip install` gives you the command on
@@ -57,15 +57,16 @@ This is not an official LLVM project, so report problems with the tool itself
 
 ## Contributing
 
-[Open an issue](https://github.com/cpp-linter/{{repo}}/issues) for packaging bugs and feature
-requests. The [contributing guide](https://github.com/cpp-linter/.github/blob/main/CONTRIBUTING.md)
-covers setup and code style, and the [wheel runbooks](https://github.com/cpp-linter/wheels/tree/main/runbooks)
-how the wheels are built and released: a bot releases every new LLVM version on its own.
+This package lives in [cpp-linter/wheels](https://github.com/cpp-linter/wheels), with the other
+C and C++ tools that cpp-linter packages as wheels.
+[Open an issue](https://github.com/cpp-linter/wheels/issues) for packaging bugs and feature
+requests, and see the [contributing guide](https://github.com/cpp-linter/wheels/blob/main/CONTRIBUTING.md)
+for how the wheels are built and released: a bot releases every new LLVM version on its own.
 
 ## License
 
-The build scripts and workflows in this repository are released under the
-[Apache License 2.0](https://github.com/cpp-linter/{{repo}}/blob/main/LICENSE.md).
+The files in this directory are released under the
+[Apache License 2.0](https://github.com/cpp-linter/wheels/blob/main/packages/{{project}}/LICENSE.md).
 LLVM, and so the wheels, are under the
 [Apache License 2.0 with LLVM Exceptions](https://llvm.org/LICENSE.txt); the wheels carry its
 license file.

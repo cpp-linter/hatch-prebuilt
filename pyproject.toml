@@ -1,0 +1,15 @@
+# The repository's own tooling: scripts/ and its tests. Each package has its
+# own pyproject.toml under packages/.
+
+[dependency-groups]
+test = ["pytest"]
+dev = [{ include-group = "test" }, "pre-commit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+
+[tool.ruff]
+line-length = 100
+# scripts/ runs on the CI runners' Python 3.
+target-version = "py311"

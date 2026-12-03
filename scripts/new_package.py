@@ -1,12 +1,12 @@
-"""Write a new wheel repository for a tool from the static binaries.
+"""Add a package for a tool from the static binaries.
 
-    python runbooks/new-wheel.py clang-query --summary "the LLVM tool that runs AST matchers" \
-        --out ../clang-query-wheel
+    python scripts/new_package.py clang-query --summary "the LLVM tool that runs AST matchers"
 
-writes the files of cpp-linter/clang-query-wheel from templates/static-binaries-wheel/,
-then pins the tool's releases in sources.json and sets llvm_version.txt to the
-newest one, with `python -m hatch_prebuilt update` (install hatch-prebuilt 0.3 or
-later first). See new-wheel.md for the rest: the repository, PyPI and the App.
+writes packages/clang-query/ from templates/static-binaries-wheel/, then pins the
+tool's releases in sources.json and sets llvm_version.txt to the newest one,
+with `python -m hatch_prebuilt update` (install packages/hatch-prebuilt first).
+The CI and the release workflows find the new directory on their own; see
+CONTRIBUTING.md for the one step on PyPI.
 """
 
 from __future__ import annotations
@@ -18,7 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-TEMPLATE = Path(__file__).parent / "templates" / "static-binaries-wheel"
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "templates" / "static-binaries-wheel"
 
 
 def toml_text(value: str) -> str:
@@ -35,18 +36,15 @@ def render(text: str, values: dict[str, str]) -> str:
     return text
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument(
-        "tool", help="the tool's name in the static binaries, e.g. clang-query"
-    )
+    parser.add_argument("tool", help="the tool's name in the static binaries, e.g. clang-query")
     parser.add_argument(
         "--summary",
         required=True,
         help='what the tool does, after "the tool, ", e.g. "the LLVM tool that runs AST matchers"',
     )
     parser.add_argument("--project", help="the name on PyPI (default: the tool's name)")
-    parser.add_argument("--repo", help="the repository's name (default: <tool>-wheel)")
     parser.add_argument(
         "--headers",
         action="store_true",
@@ -58,21 +56,23 @@ def main() -> int:
         " (the tool's name with _) is taken on PyPI, e.g. clangd_bin",
     )
     parser.add_argument(
-        "--out", type=Path, required=True, help="the new repository's directory"
+        "--out",
+        type=Path,
+        help="the package's directory (default: packages/<project>)",
     )
     parser.add_argument(
         "--no-update",
         action="store_true",
         help="do not pin the releases in sources.json",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if not re.fullmatch(r"[a-z][a-z0-9-]*", args.tool):
         raise SystemExit(f"{args.tool!r} does not look like a tool name")
+    project = args.project or args.tool
     values = {
         "tool": args.tool,
-        "project": args.project or args.tool,
-        "repo": args.repo or f"{args.tool}-wheel",
+        "project": project,
         "summary": args.summary,
         "recipe": "".join(
             f"{line}\n"
@@ -83,16 +83,14 @@ def main() -> int:
             if line
         ),
     }
-    out: Path = args.out
-    if out.exists() and any(p.name != ".git" for p in out.iterdir()):
+    out: Path = args.out or ROOT / "packages" / project
+    if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} is not empty")
     for source in sorted(TEMPLATE.rglob("*")):
         if source.is_dir():
             continue
         # pyproject.toml.in is not valid TOML until its placeholders are filled.
-        target = out / source.relative_to(TEMPLATE).with_name(
-            source.name.removesuffix(".in")
-        )
+        target = out / source.relative_to(TEMPLATE).with_name(source.name.removesuffix(".in"))
         target.parent.mkdir(parents=True, exist_ok=True)
         if source.name == "LICENSE.md":
             shutil.copyfile(source, target)
@@ -105,9 +103,7 @@ def main() -> int:
                 encoding="utf-8",
             )
         else:
-            target.write_text(
-                render(source.read_text(encoding="utf-8"), values), encoding="utf-8"
-            )
+            target.write_text(render(source.read_text(encoding="utf-8"), values), encoding="utf-8")
         print(f"wrote {target}")
 
     pin = (
@@ -129,16 +125,14 @@ def main() -> int:
         print(result.stderr, file=sys.stderr)
         raise SystemExit(
             "python -m hatch_prebuilt update failed. The files are written: install"
-            f" hatch-prebuilt 0.3 or later (pip install 'hatch-prebuilt>=0.3'), then {pin}"
+            f" hatch-prebuilt (pip install ./packages/hatch-prebuilt), then {pin}"
         )
     versions = result.stdout.split()
     if not versions:
         raise SystemExit(f"the static binaries have no release of {args.tool}")
     newest = max(versions, key=lambda v: tuple(int(part) for part in v.split(".")))
     (out / "llvm_version.txt").write_text(newest + "\n")
-    print(
-        f"pinned LLVM {', '.join(versions)} in sources.json; llvm_version.txt is {newest}"
-    )
+    print(f"pinned LLVM {', '.join(versions)} in sources.json; llvm_version.txt is {newest}")
     return 0
 
 

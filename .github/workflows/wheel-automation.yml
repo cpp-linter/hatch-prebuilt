@@ -12,6 +12,9 @@ name: Wheel repository automation
 #
 # The caller passes `secrets: inherit`, so the cpp-linter-publisher App can
 # open the update pull requests and publish the releases.
+#
+# LEGACY: only the wheel repositories that have not moved into packages/ of
+# this repository yet call this workflow. It goes once they all have.
 
 on:
   workflow_call:

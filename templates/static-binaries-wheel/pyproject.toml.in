@@ -28,8 +28,8 @@ dynamic = ["version", "scripts"]
 
 [project.urls]
 Binaries = "https://github.com/cpp-linter/clang-tools-static-binaries"
-Source = "https://github.com/cpp-linter/{{repo}}"
-Issues = "https://github.com/cpp-linter/{{repo}}/issues"
+Source = "https://github.com/cpp-linter/wheels/tree/main/packages/{{project}}"
+Issues = "https://github.com/cpp-linter/wheels/issues"
 
 [dependency-groups]
 build = ["build", "hatch-prebuilt>=0.3,<1"]

@@ -19,7 +19,9 @@ updates:
       # Prefix commit message with "chore: "
       prefix: "chore"
   - package-ecosystem: pip
-    directory: /hatch-prebuilt
+    directories:
+      - /
+      - /packages/*
     schedule:
       interval: "weekly"
     cooldown:

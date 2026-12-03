@@ -4,3 +4,9 @@ __pycache__/
 .coverage
 .pytest_cache/
 uv.lock
+.venv*/
+# Written while building a package's wheels
+release/
+upstream/
+binaries/
+.cache/
