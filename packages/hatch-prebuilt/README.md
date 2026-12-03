@@ -168,4 +168,4 @@ See the [contributing guide](https://github.com/cpp-linter/.github/blob/main/CON
 
 ## License
 
-[MIT](https://github.com/cpp-linter/wheels/blob/main/hatch-prebuilt/LICENSE)
+[MIT](https://github.com/cpp-linter/wheels/blob/main/packages/hatch-prebuilt/LICENSE)
