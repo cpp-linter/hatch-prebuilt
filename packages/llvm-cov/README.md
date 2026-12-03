@@ -1,7 +1,7 @@
-# llvm-cov-wheel
+# llvm-cov
 
 [![PyPI](https://img.shields.io/pypi/v/llvm-cov?labelColor=454a63&color=007ec6)](https://pypi.org/project/llvm-cov/)
-[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/llvm-cov-wheel/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/llvm-cov-wheel/actions/workflows/test.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/ci.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/ci.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
 LLVM's code coverage tools, [`llvm-cov`](https://llvm.org/docs/CommandGuide/llvm-cov.html) and
@@ -81,14 +81,16 @@ This is not an official LLVM project, so report problems with the tools themselv
 
 ## Contributing
 
-See the [contributing guide](https://github.com/cpp-linter/llvm-cov-wheel/blob/main/CONTRIBUTING.md)
-and [open an issue](https://github.com/cpp-linter/llvm-cov-wheel/issues) for packaging bugs and
-feature requests.
+This package lives in [cpp-linter/wheels](https://github.com/cpp-linter/wheels), with the other
+C and C++ tools that cpp-linter packages as wheels.
+[Open an issue](https://github.com/cpp-linter/wheels/issues) for packaging bugs and feature
+requests, and see the [contributing guide](https://github.com/cpp-linter/wheels/blob/main/CONTRIBUTING.md)
+for how the wheels are built and released: a bot releases every new LLVM version on its own.
 
 ## License
 
-The build scripts and workflows in this repository are released under the
-[MIT License](https://github.com/cpp-linter/llvm-cov-wheel/blob/main/LICENSE). LLVM, and so the
+The files in this directory are released under the
+[MIT License](https://github.com/cpp-linter/wheels/blob/main/packages/llvm-cov/LICENSE). LLVM, and so the
 wheels, are under the
 [Apache License 2.0 with LLVM Exceptions](https://llvm.org/LICENSE.txt); the wheels carry its
 license file.
