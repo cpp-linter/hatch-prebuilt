@@ -39,7 +39,7 @@ example. Every wheel carries a build provenance attestation.
 
 ## Missing a tool?
 
-[Suggest one](https://github.com/cpp-linter/wheels/issues/new?labels=package+request&title=Package+request%3A+),
+[Suggest one](https://github.com/cpp-linter/wheels/issues/new?title=Package+request%3A+),
 or add it yourself: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

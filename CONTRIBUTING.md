@@ -27,7 +27,7 @@ A tool is welcome when:
 - the wheels cover Linux, macOS and Windows on x86_64, and arm64 where upstream builds it;
 - nobody else already maintains it on PyPI under that name.
 
-[Suggest a tool](https://github.com/cpp-linter/wheels/issues/new?labels=package+request&title=Package+request%3A+)
+[Suggest a tool](https://github.com/cpp-linter/wheels/issues/new?title=Package+request%3A+)
 with a link to its upstream, or open a pull request that adds it.
 
 ## Adding a tool from the static binaries
@@ -64,6 +64,28 @@ Before a new package merges, a maintainer adds a
 [pending trusted publisher](https://pypi.org/manage/account/publishing/) on PyPI (and on
 [TestPyPI](https://test.pypi.org/manage/account/publishing/)): owner `cpp-linter`, repository
 `wheels`, workflow `publish.yml`, environment `pypi` (`testpypi`). The merge releases it.
+
+## Moving a wheel repository here
+
+For the wheel repositories that still live on their own, one pull request each:
+
+1. Import the history into `packages/<PyPI name>/`, without the old tags:
+
+   ```bash
+   git clone https://github.com/cpp-linter/<repo>.git /tmp/import && cd /tmp/import
+   git tag | xargs -r git tag -d
+   git filter-repo --to-subdirectory-filter packages/<PyPI name>
+   cd -  # this repository, on a new branch
+   git fetch /tmp/import main:import && git merge --allow-unrelated-histories import
+   ```
+
+2. In a second commit, remove the repository files (`.github/`, `.gitignore`, pre-commit,
+   CONTRIBUTING), point the README and `project.urls` here, and set `[tool.wheels]`, with
+   `moved-from = "cpp-linter/<repo>"`.
+3. On PyPI and TestPyPI, replace the project's trusted publisher with this repository's (see
+   above). Close the old repository's open update pull request.
+4. Merge with **Create a merge commit**, so that the imported history stays.
+5. Archive the old repository, with a README note that points here.
 
 ## What the bot does
 
