@@ -1,0 +1,10 @@
+version: "0.2"
+language: en
+words:
+  - iwyu
+  - IWYU
+  - musllinux
+  - manylinux
+  - nostdlibinc
+  - ffreestanding
+  - buildinfo

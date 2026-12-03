@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-prebuilt>=0.3,<1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "include-what-you-use"
+description = "include-what-you-use (IWYU), the tool that keeps C and C++ #include lines tidy, packaged as Python wheels"
+readme = "README.md"
+# IWYU is under the NCSA license; the binary also contains LLVM and clang.
+license = "NCSA AND Apache-2.0 WITH LLVM-exception"
+# Staged by hatch_build.py during the build.
+license-files = ["upstream/LICENSE.TXT", "upstream/LLVM-LICENSE.TXT"]
+authors = [{ name = "The include-what-you-use authors" }]
+maintainers = [{ name = "Xianpeng Shen", email = "xianpeng.shen@gmail.com" }]
+keywords = ["include-what-you-use", "iwyu", "clang", "c", "c++", "lint", "includes"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C",
+    "Programming Language :: C++",
+    "Topic :: Software Development :: Quality Assurance",
+]
+# hatch_build.py sets the version from iwyu_version.txt and the commands
+# (include-what-you-use, iwyu_tool.py, fix_includes.py).
+dynamic = ["version", "scripts"]
+
+[project.urls]
+Homepage = "https://include-what-you-use.org"
+Documentation = "https://github.com/include-what-you-use/include-what-you-use/tree/master/docs"
+Upstream = "https://github.com/include-what-you-use/include-what-you-use"
+Source = "https://github.com/cpp-linter/include-what-you-use-wheel"
+Issues = "https://github.com/cpp-linter/include-what-you-use-wheel/issues"
+
+[dependency-groups]
+build = ["build", "hatch-prebuilt>=0.3,<1"]
+dev = [{ include-group = "build" }, "pre-commit"]
+
+# hatch_build.py (with hatch-prebuilt) stages the binary built by
+# iwyu_build.py and the upstream files (metadata hook), then puts them into
+# the wheel (build hook).
+[tool.hatch.metadata.hooks.custom]
+
+[tool.hatch.build.targets.wheel]
+# Only the files added by the build hook, plus the license files.
+bypass-selection = true
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.wheel.hooks.custom]
