@@ -96,8 +96,10 @@ def main(argv: list[str] | None = None) -> int:
                     f"{args.tag} releases {versions}, but {package.directory}/"
                     f"{package.version_file} says {current}"
                 )
-        elif args.package and versions:
-            raise SystemExit(f"{PLUGIN} takes its version from the release tag")
+        elif args.package:
+            # Built off a tag, hatch-vcs makes a local version (0.3.1.dev7+g1234abc)
+            # that neither PyPI nor TestPyPI takes.
+            raise SystemExit(f"release {PLUGIN} with a {PLUGIN}-v<version> release")
         _packages.write_outputs(
             {
                 "package": package.name,

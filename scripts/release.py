@@ -45,7 +45,10 @@ def drafts(repository: str) -> set[str]:
     """The tags of the release drafts, so that a run without the App drafts each
     release once."""
     result = gh_api(
-        f"repos/{repository}/releases?per_page=100", "--jq", ".[] | select(.draft) | .tag_name"
+        f"repos/{repository}/releases?per_page=100",
+        "--paginate",
+        "--jq",
+        ".[] | select(.draft) | .tag_name",
     )
     return set(result.stdout.split()) if result.returncode == 0 else set()
 
@@ -69,12 +72,14 @@ def previous_tag(package: Package) -> str:
 
 
 def notes(package: Package, version: str, repository: str) -> str:
+    # A package's own commands do not need the App's token.
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
     command = package.config.get("release-notes-command")
     if command:
         header = subprocess.run(
             ["bash", "-euo", "pipefail", "-c", command],
             cwd=package.path,
-            env={**os.environ, "VERSION": version},
+            env={**env, "VERSION": version},
             capture_output=True,
             text=True,
             check=True,
@@ -83,6 +88,7 @@ def notes(package: Package, version: str, repository: str) -> str:
         header = subprocess.run(
             [sys.executable, "-m", "hatch_prebuilt", "release-notes", version],
             cwd=package.path,
+            env=env,
             capture_output=True,
             text=True,
             check=True,

@@ -142,6 +142,11 @@ def test_plan_tag_must_match_the_version_file():
     assert bad.returncode != 0
 
 
+def test_plan_plugin_only_from_a_tag():
+    assert run_plan("--package", "hatch-prebuilt").returncode != 0
+    assert run_plan("--tag", "hatch-prebuilt-v0.4.0").returncode == 0
+
+
 def test_new_package(tmp_path):
     out = tmp_path / "clang-query"
     result = subprocess.run(

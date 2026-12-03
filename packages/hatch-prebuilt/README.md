@@ -1,7 +1,7 @@
 # hatch-prebuilt
 
 [![PyPI](https://img.shields.io/pypi/v/hatch-prebuilt?labelColor=454a63&color=007ec6)](https://pypi.org/project/hatch-prebuilt/)
-[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/test.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/ci.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/ci.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
 Build Python wheels that install prebuilt executables unchanged, with
@@ -160,7 +160,7 @@ says how to add a package and how releases work.
 ## Contributing
 
 See the [contributing guide](https://github.com/cpp-linter/.github/blob/main/CONTRIBUTING.md).
-`uv run --directory hatch-prebuilt --group test pytest` runs the tests.
+`uv run --directory packages/hatch-prebuilt --group test pytest` runs the tests.
 
 ## License
 

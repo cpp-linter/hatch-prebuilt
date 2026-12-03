@@ -142,6 +142,8 @@ class Package:
     def problems(self) -> list[str]:
         """What is wrong with this package's directory, for the tests."""
         found = []
+        if not TAG.match(self.tag("0")):
+            found.append(f"{self.directory}: use lowercase letters, digits and - in the name")
         name = self.pyproject.get("project", {}).get("name")
         if name != self.name:
             found.append(f"{self.directory}: project.name is {name!r}, not {self.name!r}")

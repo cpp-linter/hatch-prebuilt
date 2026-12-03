@@ -139,6 +139,27 @@ jobs:
           pattern: release-files-${{ needs.plan.outputs.package }}
           merge-multiple: true
           path: release
+      # Every PyPI project here trusts the same workflow and environment, so
+      # the token could upload to any of them: upload only this package's files.
+      - name: Check that every file is the package's
+        env:
+          PACKAGE: ${{ needs.plan.outputs.package }}
+          VERSIONS: ${{ needs.plan.outputs.versions }}
+        run: |
+          prefix=$(echo "$PACKAGE" | tr '-' '_')
+          for file in dist/*; do
+            name=$(basename "$file")
+            ok=false
+            for version in $VERSIONS; do
+              case "$name" in
+                "$prefix-$version-"*.whl | "$prefix-$version.tar.gz") ok=true ;;
+              esac
+            done
+            if [ "$ok" != true ]; then
+              echo "::error::$name is not a file of $PACKAGE $VERSIONS"
+              exit 1
+            fi
+          done
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
