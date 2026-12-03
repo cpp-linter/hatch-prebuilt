@@ -1,0 +1,39 @@
+name: Test
+
+# Build the wheels from the static binaries, then install and test them on
+# every supported platform, with binary-wheels.yml in cpp-linter/wheels; the
+# recipe in pyproject.toml tells it the rest. publish.yml calls this workflow
+# before it uploads anything.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Wheel versions to build, e.g. '21.1.8 22.1.8' (default: llvm_version.txt)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      versions:
+        description: "Wheel versions to build (default: llvm_version.txt)"
+        type: string
+        required: false
+        default: ""
+    outputs:
+      versions:
+        description: The wheel versions that were built, separated by spaces
+        value: ${{ jobs.wheels.outputs.versions }}
+
+permissions: {}
+
+jobs:
+  wheels:
+    permissions:
+      contents: read
+    uses: cpp-linter/wheels/.github/workflows/binary-wheels.yml@main
+    with:
+      versions: ${{ inputs.versions }}
