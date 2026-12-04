@@ -11,7 +11,7 @@ or, for an installation outside an environment such as `uv tool install` or
 
 It checks that the command is installed, that `{{tool}}` on PATH, if there is
 one, is that command, and that it reports the expected LLVM version. Add a check that runs the tool on a small
-input, the way clang-include-cleaner-wheel and clang-apply-replacements-wheel
+input, the way clang-include-cleaner and clang-apply-replacements
 do: --version alone does not show that the tool works.
 """
 
