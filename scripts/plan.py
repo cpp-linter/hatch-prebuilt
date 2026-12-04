@@ -8,6 +8,7 @@
 
 Outputs (to $GITHUB_OUTPUT in a workflow):
   wheels     JSON list of binary-wheels.yml inputs, one per package to build
+  extras     JSON list of the extra smoke tests of those packages
   package, kind (plugin or wheel), versions, tag     for --tag and --package
   upstreams  JSON list of upstream names, for --upstreams
 """
@@ -112,8 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     files = None if args.all else changed_files(args.base or "", args.head)
+    found = affected(files, packages)
     _packages.write_outputs(
-        {"wheels": json.dumps([package.matrix() for package in affected(files, packages)])}
+        {
+            "wheels": json.dumps([package.matrix() for package in found]),
+            "extras": json.dumps([test for package in found for test in package.extra_tests()]),
+        }
     )
     return 0
 

@@ -19,6 +19,7 @@ clangd --version
 | Package | Tools | |
 | --- | --- | --- |
 | [clangd-bin](packages/clangd-bin) | clangd | [![PyPI](https://img.shields.io/pypi/v/clangd-bin?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/clangd-bin/) |
+| [llvm-cov](packages/llvm-cov) | llvm-cov, llvm-profdata | [![PyPI](https://img.shields.io/pypi/v/llvm-cov?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/llvm-cov/) |
 
 **Build tooling**:
 
@@ -27,7 +28,6 @@ clangd --version
 | [hatch-prebuilt](packages/hatch-prebuilt) | The hatchling plugin that builds every wheel here from prebuilt binaries | [![PyPI](https://img.shields.io/pypi/v/hatch-prebuilt?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/hatch-prebuilt/) |
 
 Moving here from their own repositories:
-[llvm-cov](https://github.com/cpp-linter/llvm-cov-wheel),
 [clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner-wheel),
 [clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel),
 [ccache-bin](https://github.com/cpp-linter/ccache-wheel) and
