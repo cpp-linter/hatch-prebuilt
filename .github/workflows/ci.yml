@@ -172,6 +172,9 @@ jobs:
       containers: ${{ matrix.containers }}
       msvc: ${{ matrix.msvc }}
       release-files-command: ${{ matrix.release-files-command }}
+      binaries-command: ${{ matrix.binaries-command }}
+      binaries-platforms: ${{ matrix.binaries-platforms }}
+      binaries-cache-key: ${{ matrix.binaries-cache-key }}
 
   # A package's [tool.wheels] extra-tests: build one version's wheel for the
   # runner's platform and run the smoke test with more arguments, after a

@@ -84,6 +84,41 @@ def test_matrix(packages):
     assert json.loads(entry["runners"]) == _packages.DEFAULT_RUNNERS
     assert packages["clangd-bin"].upstream == "LLVM"
     assert packages["ccache-bin"].upstream == "ccache"
+    assert entry["binaries-command"] == ""
+    assert json.loads(entry["binaries-platforms"]) == []
+
+
+BINARIES = """
+[tool.wheels.binaries]
+command = 'python3 build.py "$PLATFORM"'
+cache-files = ["build.py"]
+platforms = [{ platform = "linux-amd64", runner = "ubuntu-22.04" }]
+"""
+
+
+def test_binaries(tmp_path):
+    write_package(tmp_path, "iwyu", BINARIES)
+    build = tmp_path / "packages" / "iwyu" / "build.py"
+    build.write_text("1")
+    package = _packages.load(tmp_path)["iwyu"]
+    assert package.problems() == []
+    entry = package.matrix()
+    assert entry["binaries-command"] == 'python3 build.py "$PLATFORM"'
+    assert json.loads(entry["binaries-platforms"]) == [
+        {"platform": "linux-amd64", "runner": "ubuntu-22.04"}
+    ]
+    key = entry["binaries-cache-key"]
+    assert key.startswith("iwyu-")
+    # A change to what goes into the binaries changes the key.
+    build.write_text("2")
+    assert package.matrix()["binaries-cache-key"] != key
+
+
+def test_binaries_problems(tmp_path):
+    write_package(tmp_path, "iwyu", BINARIES.replace(', runner = "ubuntu-22.04"', ""))
+    problems = _packages.load(tmp_path)["iwyu"].problems()
+    assert any("platforms" in problem for problem in problems)
+    assert any("build.py" in problem for problem in problems)
 
 
 @pytest.mark.parametrize(

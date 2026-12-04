@@ -24,10 +24,16 @@ defaults below:
     setup = "sudo apt-get install -y clang-18"
     version = "18.1.8"                    # the wheel version to build and test
     args = "--clang clang-18"             # for tests/smoke_test.py
+
+    [tool.wheels.binaries]                # for a tool built from source
+    command = 'python3 build.py "$PLATFORM"'  # writes binaries/binary-$PLATFORM/
+    cache-files = ["sources.json", "build.py"]  # what the binaries are made of
+    platforms = [{ platform = "linux-amd64", runner = "ubuntu-22.04" }, ...]
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import tomllib
@@ -85,8 +91,10 @@ KNOWN_KEYS = {
     "containers",
     "moved-from",
     "extra-tests",
+    "binaries",
 }
 EXTRA_TEST_KEYS = {"name", "os", "setup", "version", "args"}
+BINARIES_KEYS = {"command", "cache-files", "platforms"}
 
 
 @dataclass
@@ -146,6 +154,22 @@ class Package:
             "containers": json.dumps(config.get("containers", DEFAULT_CONTAINERS)),
             "msvc": bool(config.get("msvc", False)),
             "release-files-command": config.get("release-files-command", ""),
+            **self.binaries_inputs(),
+        }
+
+    def binaries_inputs(self) -> dict:
+        """The binaries-* inputs of binary-wheels.yml, for a package that builds
+        its binaries itself."""
+        binaries = self.config.get("binaries")
+        if not binaries:
+            return {"binaries-command": "", "binaries-platforms": "[]", "binaries-cache-key": ""}
+        digest = hashlib.sha256()
+        for name in sorted(binaries.get("cache-files", [])):
+            digest.update(name.encode() + b"\0" + (self.path / name).read_bytes() + b"\0")
+        return {
+            "binaries-command": binaries["command"],
+            "binaries-platforms": json.dumps(binaries["platforms"]),
+            "binaries-cache-key": f"{self.name}-{digest.hexdigest()[:16]}",
         }
 
     def extra_tests(self) -> list[dict]:
@@ -181,6 +205,16 @@ class Package:
                 found.append(
                     f"{self.directory}: extra-tests need a name and only {EXTRA_TEST_KEYS}"
                 )
+        binaries = self.config.get("binaries")
+        if binaries is not None:
+            if set(binaries) - BINARIES_KEYS or not binaries.get("command"):
+                found.append(f"{self.directory}: binaries need a command and only {BINARIES_KEYS}")
+            platforms = binaries.get("platforms", [])
+            if not platforms or any(set(p) != {"platform", "runner"} for p in platforms):
+                found.append(f"{self.directory}: binaries need platforms of {{platform, runner}}")
+            for name in binaries.get("cache-files", []):
+                if not (self.path / name).is_file():
+                    found.append(f"{self.directory}: no binaries cache file {name}")
         if not (self.path / self.version_file).is_file():
             found.append(f"{self.directory}: no {self.version_file}")
         if not (self.path / "tests" / "smoke_test.py").is_file():
