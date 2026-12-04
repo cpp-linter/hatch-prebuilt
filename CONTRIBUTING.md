@@ -60,6 +60,11 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/python tests/smoke_test.py --version "$(ca
 A tool from anywhere else needs a recipe in `hatch_build.py` and `[tool.wheels]` settings for
 its upstream, its version file and its platforms.
 
+A tool whose upstream ships source code only also builds its binaries in CI: in
+`[tool.wheels.binaries]`, `command` builds them for `$PLATFORM` into `binaries/binary-<platform>/`
+on each runner of `platforms`, and the binaries are cached by the hash of `cache-files`. See
+[`packages/include-what-you-use`](packages/include-what-you-use).
+
 Before a new package merges, a maintainer adds a
 [pending trusted publisher](https://pypi.org/manage/account/publishing/) on PyPI (and on
 [TestPyPI](https://test.pypi.org/manage/account/publishing/)): owner `cpp-linter`, repository

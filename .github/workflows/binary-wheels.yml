@@ -25,9 +25,10 @@ name: Build and test binary wheels
 #     the commands outside an environment (and on Windows, away from the
 #     environment's other files).
 #
-# A repository that builds its binaries itself, instead of downloading them,
-# builds them in an earlier job of the same workflow run and names those
-# artifacts in `binaries-artifacts`; see include-what-you-use-wheel.
+# A package that builds its binaries itself, instead of downloading them,
+# gives the command in `binaries-command`: the first job runs it on each runner
+# of `binaries-platforms`, and the wheel build reads the binaries from
+# binaries/binary-<platform>/; see packages/include-what-you-use.
 #
 # The workflow uploads the wheels as the artifact `wheels`, and the files that
 # `release-files-command` writes to release/ as the artifact `release-files`.
@@ -85,14 +86,26 @@ on:
         type: string
         required: false
         default: ""
-      binaries-artifacts:
+      binaries-command:
         description: >-
-          A name pattern of artifacts that earlier jobs of the calling
-          workflow run uploaded, e.g. binary-*, for a repository that builds
-          its binaries itself (include-what-you-use-wheel). Each matching
-          artifact is downloaded to binaries/<artifact name>/ before the
-          wheels are built, for the recipe to read. Empty means the recipe
-          downloads everything itself.
+          For a package that builds its binaries itself: the command that
+          builds them, for the platform in $PLATFORM, into
+          binaries/binary-<platform>/. It runs in `directory` on each runner
+          of `binaries-platforms` before the wheels are built. Empty means the
+          recipe downloads the binaries itself.
+        type: string
+        required: false
+        default: ""
+      binaries-platforms:
+        description: JSON list of {platform, runner} to run binaries-command on
+        type: string
+        required: false
+        default: "[]"
+      binaries-cache-key:
+        description: >-
+          The cache key of the binaries, e.g. a hash of everything that goes
+          into them; a platform whose binaries are in the cache is not built
+          again. Empty means no cache.
         type: string
         required: false
         default: ""
@@ -161,8 +174,53 @@ on:
 permissions: {}
 
 jobs:
+  # Only for a package that builds its binaries itself (binaries-command).
+  binaries:
+    name: Build binaries ${{ matrix.platform }}
+    if: inputs.binaries-command != ''
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.binaries-platforms) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore the binaries
+        id: cache
+        if: inputs.binaries-cache-key
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ inputs.directory }}/binaries/binary-${{ matrix.platform }}
+          key: ${{ inputs.binaries-cache-key }}-${{ matrix.platform }}
+      - name: Build the binaries
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          BINARIES_COMMAND: ${{ inputs.binaries-command }}
+        run: bash -euo pipefail -c "$BINARIES_COMMAND"
+      # The artifact holds binary-<platform>/, so that the build job can
+      # download them all into binaries/.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries${{ inputs.artifact-suffix }}-${{ matrix.platform }}
+          path: ${{ inputs.directory }}/binaries/
+          if-no-files-found: error
+
   build:
     name: Build wheels
+    needs: binaries
+    # After the binaries, or without them (skipped).
+    if: >-
+      !cancelled() &&
+      (needs.binaries.result == 'success' || needs.binaries.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -189,11 +247,12 @@ jobs:
           HATCH_PREBUILT: ${{ github.workspace }}/${{ inputs.hatch-prebuilt }}
         # With the extra for recipes whose upstream signs its releases.
         run: python -m pip install "$HATCH_PREBUILT[minisign]"
-      - name: Download the binaries built by the calling workflow
-        if: inputs.binaries-artifacts
+      - name: Download the binaries
+        if: inputs.binaries-command
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ${{ inputs.binaries-artifacts }}
+          pattern: binaries${{ inputs.artifact-suffix }}-*
+          merge-multiple: true
           path: ${{ inputs.directory }}/binaries
       # The inputs win; the recipe (hatch-prebuilt 0.3 or later) fills in the rest.
       - name: Read the recipe
@@ -321,6 +380,8 @@ jobs:
   test:
     name: Test ${{ matrix.name }}
     needs: build
+    # build runs even when binaries is skipped, which would skip this job.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -385,6 +446,8 @@ jobs:
   test-linux-containers:
     name: Test ${{ matrix.name }}
     needs: build
+    # build runs even when binaries is skipped, which would skip this job.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -432,15 +495,23 @@ jobs:
   all:
     name: All wheels pass
     if: always()
-    needs: [build, test, test-linux-containers]
+    needs: [binaries, build, test, test-linux-containers]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Check the results
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          BINARIES: ${{ needs.binaries.result }}
+          RESULTS: >-
+            ${{ needs.build.result }} ${{ needs.test.result }}
+            ${{ needs.test-linux-containers.result }}
         run: |
-          echo "Results: $RESULTS"
+          echo "Binaries: $BINARIES, wheels: $RESULTS"
+          # binaries is skipped for a package that downloads its binaries.
+          case "$BINARIES" in
+            success | skipped) ;;
+            *) echo "::error::Building the binaries did not pass: $BINARIES"; exit 1 ;;
+          esac
           for result in $RESULTS; do
             if [ "$result" != success ]; then
               echo "::error::Not every job passed: $RESULTS"

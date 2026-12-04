@@ -1,0 +1,21 @@
+{
+  "iwyu": {
+    "version": "0.27",
+    "commit": "c9cbc836a1af631610266c53cf1671b1671a0fdc"
+  },
+  "llvm": {
+    "version": "23.1.6",
+    "sha256": "d3b86ab29cfb4445a6652e5c2642ccc75e04e38084dde3701d323320f35a31da"
+  },
+  "clang_files": {
+    "comment": "clang's builtin headers and LLVM's license, from the clang-tools-static-binaries release of the same LLVM version",
+    "resource_headers": {
+      "url": "https://github.com/cpp-linter/clang-tools-static-binaries/releases/download/llvm-23.1.6/clang-resource-headers-23.tar.gz",
+      "sha512": "ce78da443ce18fc96217786cb6f64031a52c25e72a56897ecdcca101292128a13ddda3026258a429b7a80e158670cd2a9e16a6175b0ee8ef68c53a6ec7c73b79"
+    },
+    "license": {
+      "url": "https://github.com/cpp-linter/clang-tools-static-binaries/releases/download/llvm-23.1.6/LICENSE.TXT",
+      "sha512": "4a3325224ec2c86de08cf6f9320f1c95a6de061e45b53841df8fcab755d77341c27e0e064e4330d096b413c4fbb5310362b2f6c9b5c60e907bdceb2ff9b956d0"
+    }
+  }
+}
