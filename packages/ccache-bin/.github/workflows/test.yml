@@ -1,0 +1,68 @@
+name: Test
+
+# Build the wheels from the upstream ccache binaries, then install and test
+# them on every supported platform. The steps are shared with the other
+# wheel repositories in cpp-linter/wheels; this file only says what is
+# specific to ccache. publish.yml calls this workflow before it uploads
+# anything.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      versions:
+        description: Wheel version, from ccache_version.txt
+        value: ${{ jobs.wheels.outputs.versions }}
+
+permissions: {}
+
+jobs:
+  wheels:
+    permissions:
+      contents: read
+    uses: cpp-linter/wheels/.github/workflows/binary-wheels.yml@main
+    with:
+      package: ccache-bin
+      version-file: ccache_version.txt
+      platform-variable: CCACHE_PLATFORM
+      # The ccache source code goes into the GitHub release next to the
+      # wheels (GPL-3.0 section 6).
+      release-files-command: python hatch_build.py source release
+      uv-targets: >-
+        x86_64-manylinux_2_17 aarch64-manylinux_2_17 riscv64-unknown-linux
+        x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+        x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-msvc
+      # Upstream builds ccache for Windows x86_64 only. The smoke test
+      # compiles with cl.exe there.
+      runners: >-
+        [
+          {"name": "Linux x86_64", "os": "ubuntu-latest"},
+          {"name": "Linux aarch64", "os": "ubuntu-24.04-arm"},
+          {"name": "macOS x86_64", "os": "macos-15-intel"},
+          {"name": "macOS arm64", "os": "macos-latest"},
+          {"name": "Windows x86_64 (MSVC)", "os": "windows-latest"}
+        ]
+      msvc: true
+      # The smoke test compiles a file, so the images need a C compiler.
+      containers: >-
+        [
+          {"name": "Alpine x86_64 (musl)", "os": "ubuntu-latest",
+           "image": "alpine:3.21", "platform": "linux/amd64",
+           "setup": "apk add --no-cache python3 gcc musl-dev", "python": "python3"},
+          {"name": "Alpine aarch64 (musl)", "os": "ubuntu-24.04-arm",
+           "image": "alpine:3.21", "platform": "linux/arm64",
+           "setup": "apk add --no-cache python3 gcc musl-dev", "python": "python3"},
+          {"name": "manylinux2014 x86_64 (glibc 2.17)", "os": "ubuntu-latest",
+           "image": "quay.io/pypa/manylinux2014_x86_64", "platform": "linux/amd64",
+           "python": "/opt/python/cp312-cp312/bin/python"},
+          {"name": "Alpine riscv64 (QEMU)", "os": "ubuntu-latest",
+           "image": "alpine:3.21", "platform": "linux/riscv64", "qemu": "riscv64",
+           "setup": "apk add --no-cache python3 gcc musl-dev", "python": "python3"},
+          {"name": "Alpine s390x (QEMU)", "os": "ubuntu-latest",
+           "image": "alpine:3.21", "platform": "linux/s390x", "qemu": "s390x",
+           "setup": "apk add --no-cache python3 gcc musl-dev", "python": "python3"}
+        ]

@@ -1,0 +1,10 @@
+version: "0.2"
+language: en
+words:
+  - ccache
+  - minisig
+  - minisign
+  - musllinux
+  - riscv
+  - manylinux
+  - sccache
