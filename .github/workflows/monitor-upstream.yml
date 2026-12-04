@@ -15,6 +15,9 @@ name: Monitor upstream releases
 # A repository whose pyproject.toml configures hatch-prebuilt's
 # static-binaries recipe needs no inputs: the defaults follow the static
 # binaries' index.json.
+#
+# LEGACY: only the wheel repositories that have not moved into packages/ of
+# this repository yet call this workflow. It goes once they all have.
 
 on:
   workflow_call:
@@ -224,7 +227,7 @@ jobs:
           checks=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" \
             --jq '[.[] | select(.type == "required_status_checks")] | length')
           if [ "$checks" = 0 ]; then
-            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand, or add the checks in a ruleset (see runbooks/one-time-setup.md in cpp-linter/wheels)."
+            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand, or add the checks in a ruleset (see the one-time setup in CONTRIBUTING.md of cpp-linter/wheels)."
             exit 0
           fi
           gh pr merge "$PR" --auto --squash

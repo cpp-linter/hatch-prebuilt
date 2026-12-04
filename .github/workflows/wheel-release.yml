@@ -6,6 +6,9 @@ name: Prepare a wheel release
 # the build provenance of the files, and attach them to the GitHub release.
 # The upload itself stays in each repository's publish.yml, because PyPI
 # trusted publishing does not work from inside a reusable workflow.
+#
+# LEGACY: only the wheel repositories that have not moved into packages/ of
+# this repository yet call this workflow. It goes once they all have.
 
 on:
   workflow_call:

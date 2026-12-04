@@ -3,15 +3,15 @@ requires = ["hatchling>=1.27", "hatch-prebuilt>=0.3,<1"]
 build-backend = "hatchling.build"
 
 [project]
-name = "{{project}}"
-description = "{{tool}}, {{summary}}, packaged as Python wheels"
+name = "clangd-bin"
+description = "clangd, the C and C++ language server from LLVM, packaged as Python wheels"
 readme = "README.md"
 license = "Apache-2.0 WITH LLVM-exception"
 # Staged from the static binaries release by hatch-prebuilt during the build.
 license-files = ["upstream/LICENSE.TXT"]
 authors = [{ name = "The LLVM project" }]
 maintainers = [{ name = "Xianpeng Shen", email = "xianpeng.shen@gmail.com" }]
-keywords = ["llvm", "clang", "{{tool}}", "c", "c++"]
+keywords = ["llvm", "clang", "clangd", "c", "c++"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
@@ -28,8 +28,8 @@ dynamic = ["version", "scripts"]
 
 [project.urls]
 Binaries = "https://github.com/cpp-linter/clang-tools-static-binaries"
-Source = "https://github.com/cpp-linter/{{repo}}"
-Issues = "https://github.com/cpp-linter/{{repo}}/issues"
+Source = "https://github.com/cpp-linter/wheels/tree/main/packages/clangd-bin"
+Issues = "https://github.com/cpp-linter/wheels/issues"
 
 [dependency-groups]
 build = ["build", "hatch-prebuilt>=0.3,<1"]
@@ -40,11 +40,18 @@ dev = [{ include-group = "build" }, "pre-commit"]
 # `python -m hatch_prebuilt update` pins new releases.
 [tool.hatch.metadata.hooks.prebuilt]
 recipe = "static-binaries"
-tools = ["{{tool}}"]
-{{recipe}}
+tools = ["clangd"]
+resource-headers = true
+package = "clangd_bin"
+
 [tool.hatch.build.targets.wheel]
 # Only the files added by the build hook, plus the license file.
 bypass-selection = true
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.wheel.hooks.prebuilt]
+
+# How this repository's CI builds, tests and releases the package; see
+# scripts/_packages.py. The defaults fit a tool from the static binaries.
+[tool.wheels]
+moved-from = "cpp-linter/clangd-wheel"

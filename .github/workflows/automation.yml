@@ -1,0 +1,154 @@
+name: Automation
+
+# The bot of this repository, as the cpp-linter-publisher GitHub App
+# (RELEASE_APP_CLIENT_ID variable, RELEASE_APP_PRIVATE_KEY secret):
+#
+#   push to main      release every wheel package whose version file has a new
+#                     version (scripts/release.py): the release starts
+#                     publish.yml, which uploads the wheels to PyPI
+#   every day         for each upstream project (LLVM, ccache, ...), one pull
+#                     request that updates all its packages to the latest
+#                     release (scripts/update.py); it merges itself once
+#                     "All wheels pass"
+#
+# Without the App, releases stay drafts and update pull requests get no CI
+# until a person closes and reopens them; see CONTRIBUTING.md.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release new versions
+    if: github.event_name == 'push' && github.repository_owner == 'cpp-linter'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the releases (without the App)
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the previous release tags, for the notes
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - run: python -m pip install ./packages/hatch-prebuilt
+      # A release published with the workflow's own token would not start
+      # publish.yml, so the App publishes it.
+      - name: Get a cpp-linter-publisher token
+        id: app
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # publish the releases
+      - name: Release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          DRAFT: ${{ steps.app.outputs.token == '' && '--draft' || '' }}
+        run: python scripts/release.py $DRAFT
+
+  upstreams:
+    name: List the upstream projects
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.repository_owner == 'cpp-linter'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      upstreams: ${{ steps.plan.outputs.upstreams }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - id: plan
+        run: python scripts/plan.py --upstreams
+
+  update:
+    name: Update ${{ matrix.upstream }}
+    needs: upstreams
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream: ${{ fromJSON(needs.upstreams.outputs.upstreams) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the branch (without the App)
+      pull-requests: write # open the pull request (without the App)
+    concurrency:
+      group: update-${{ matrix.upstream }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0 # hatch-prebuilt takes its version from the tags
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - run: python -m pip install ./packages/hatch-prebuilt
+      - name: Update to the latest ${{ matrix.upstream }} release
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ matrix.upstream }}
+        run: python scripts/update.py "$UPSTREAM"
+
+      # The App's token makes GitHub start CI on the pull request, and lets
+      # auto-merge merge it as the App, which starts automation.yml on main.
+      - name: Get a cpp-linter-publisher token
+        id: app
+        if: steps.update.outputs.updated == 'true' && vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # push the branch, merge
+          permission-pull-requests: write # open the pull request, turn on auto-merge
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.update.outputs.updated == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+          sign-commits: true
+          base: ${{ github.event.repository.default_branch }}
+          branch: ${{ steps.update.outputs.branch }}
+          delete-branch: true
+          commit-message: ${{ steps.update.outputs.title }}
+          title: ${{ steps.update.outputs.title }}
+          body: ${{ steps.update.outputs.body }}
+
+      # Auto-merge waits for the checks that the branch rules require. Without
+      # a required check it would merge before the CI has run, so it stays off.
+      - name: Turn on auto-merge
+        if: steps.app.outputs.token != '' && steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          checks=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" \
+            --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$checks" = 0 ]; then
+            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand, or require \"All wheels pass\" in a ruleset (see CONTRIBUTING.md)."
+            exit 0
+          fi
+          gh pr merge "$PR" --auto --squash

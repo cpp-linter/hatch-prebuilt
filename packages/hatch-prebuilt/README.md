@@ -1,7 +1,7 @@
 # hatch-prebuilt
 
 [![PyPI](https://img.shields.io/pypi/v/hatch-prebuilt?labelColor=454a63&color=007ec6)](https://pypi.org/project/hatch-prebuilt/)
-[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/test.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/ci.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/ci.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
 Build Python wheels that install prebuilt executables unchanged, with
@@ -17,12 +17,8 @@ it is installed, including `uv tool install` and `pip install --user` on Windows
 scripts away from the environment's other files. pyproject.toml then lists `scripts` in
 `project.dynamic`.
 
-The [cpp-linter](https://github.com/cpp-linter) wheel repositories use it:
-[ccache-wheel](https://github.com/cpp-linter/ccache-wheel) (`ccache-bin`),
-[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel),
-[clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner-wheel),
-[llvm-cov-wheel](https://github.com/cpp-linter/llvm-cov-wheel) (`llvm-cov`) and
-[clangd-wheel](https://github.com/cpp-linter/clangd-wheel) (`clangd-bin`).
+Every [cpp-linter wheel](https://github.com/cpp-linter/wheels#packages) is built with it:
+`clangd-bin`, `llvm-cov`, `clang-include-cleaner`, `clang-apply-replacements` and `ccache-bin`.
 
 ## Tools from the static binaries: pyproject.toml only
 
@@ -158,14 +154,14 @@ platform, on Linux or macOS (Windows cannot give the executables their executabl
 The shared
 [`binary-wheels.yml`](https://github.com/cpp-linter/wheels/blob/main/.github/workflows/binary-wheels.yml)
 workflow builds and tests every wheel. The
-[runbooks](https://github.com/cpp-linter/wheels/tree/main/runbooks) next to it in cpp-linter/wheels say how
-to start a new wheel repository and how releases work.
+[contributing guide](https://github.com/cpp-linter/wheels/blob/main/CONTRIBUTING.md) of cpp-linter/wheels
+says how to add a package and how releases work.
 
 ## Contributing
 
 See the [contributing guide](https://github.com/cpp-linter/.github/blob/main/CONTRIBUTING.md).
-`uv run --directory hatch-prebuilt --group test pytest` runs the tests.
+`uv run --directory packages/hatch-prebuilt --group test pytest` runs the tests.
 
 ## License
 
-[MIT](https://github.com/cpp-linter/wheels/blob/main/hatch-prebuilt/LICENSE)
+[MIT](https://github.com/cpp-linter/wheels/blob/main/packages/hatch-prebuilt/LICENSE)
