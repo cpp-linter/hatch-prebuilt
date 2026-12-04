@@ -44,9 +44,7 @@ FLAGS = ["-ffreestanding", "-nostdlibinc"]
 
 def run(*cmd: str, cwd: Path | None = None, stdin: str | None = None) -> str:
     print("+", " ".join(cmd), flush=True)
-    result = subprocess.run(
-        cmd, cwd=cwd, input=stdin, capture_output=True, text=True, check=False
-    )
+    result = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr
     print(output)
     if "error:" in output or "Traceback" in output:
@@ -55,8 +53,11 @@ def run(*cmd: str, cwd: Path | None = None, stdin: str | None = None) -> str:
 
 
 def which(name: str, scripts: Path) -> Path:
-    expected = scripts / (name + (".exe" if WINDOWS else ""))
-    found = shutil.which(name, path=str(scripts) + os.pathsep + os.environ["PATH"])
+    command = name + (".exe" if WINDOWS else "")
+    expected = scripts / command
+    # By the full name: on Windows, shutil.which() does not add .exe to a name
+    # that has an extension already, like iwyu_tool.py.
+    found = shutil.which(command, path=str(scripts) + os.pathsep + os.environ["PATH"])
     if found is None or Path(found).resolve() != expected.resolve():
         raise SystemExit(f"{name} on PATH is {found}, expected {expected}")
     return expected
@@ -76,9 +77,7 @@ def main() -> int:
     version = run(str(iwyu), "--version")
     iwyu_version = SOURCES["iwyu"]["version"]
     if args.version.split(".post")[0] != iwyu_version:
-        raise SystemExit(
-            f"wheel {args.version} is not IWYU {iwyu_version} (sources.json)"
-        )
+        raise SystemExit(f"wheel {args.version} is not IWYU {iwyu_version} (sources.json)")
     llvm_version = SOURCES["llvm"]["version"]
     if f"include-what-you-use {iwyu_version}" not in version:
         raise SystemExit(f"expected include-what-you-use {iwyu_version}")
@@ -92,9 +91,7 @@ def main() -> int:
 
         # The binary alone: it must find stddef.h in the wheel's lib/clang/.
         output = run(str(iwyu), *FLAGS, "main.c", cwd=work)
-        if "main.c should remove these lines" not in output or (
-            "<stdint.h>" not in output
-        ):
+        if "main.c should remove these lines" not in output or ("<stdint.h>" not in output):
             raise SystemExit("include-what-you-use did not report the unused include")
 
         # A project: iwyu_tool.py reads compile_commands.json, fix_includes.py

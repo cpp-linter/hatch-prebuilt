@@ -9,8 +9,9 @@ by its sha256, IWYU by the commit of its release tag.
     python iwyu_build.py --platform linux-amd64   # build into binaries/binary-<platform>/
     python iwyu_build.py platforms                # list the platforms
 
-CI uploads each binaries/binary-<platform>/ as the artifact of that name, and
-the wheel build (hatch_build.py) reads it from the same place.
+In CI, binary-wheels.yml runs it on each platform's own runner
+([tool.wheels.binaries] in pyproject.toml) and hands binaries/ to the wheel
+build (hatch_build.py), which reads it from the same place.
 
 The binary looks for clang's builtin headers (stddef.h, ...) in
 ../lib/clang/<LLVM major>/include, relative to itself
@@ -120,9 +121,7 @@ def sha256_file(path: Path) -> str:
 
 
 def host_platform() -> str:
-    system = {"linux": "linux", "darwin": "macos", "windows": "windows"}.get(
-        host.system().lower()
-    )
+    system = {"linux": "linux", "darwin": "macos", "windows": "windows"}.get(host.system().lower())
     arch = "arm64" if host.machine().lower() in ("arm64", "aarch64") else "amd64"
     return f"{system}-{arch}"
 
@@ -211,9 +210,7 @@ def fetch_iwyu() -> Path:
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
     if actual != commit:
-        raise SystemExit(
-            f"IWYU tag {version} is commit {actual}, sources.json pins {commit}"
-        )
+        raise SystemExit(f"IWYU tag {version} is commit {actual}, sources.json pins {commit}")
     print(f"include-what-you-use {version}: commit matches sources.json")
     return source
 
@@ -286,9 +283,7 @@ def check_dependencies(exe: Path, platform: str) -> None:
         deps = bad = [interpreter] if interpreter else []
     print(f"{exe.name}: {', '.join(deps) or 'no shared libraries'}")
     if bad:
-        raise SystemExit(
-            f"{exe.name} needs libraries a clean machine may lack: {', '.join(bad)}"
-        )
+        raise SystemExit(f"{exe.name} needs libraries a clean machine may lack: {', '.join(bad)}")
 
 
 # --- build -----------------------------------------------------------------
