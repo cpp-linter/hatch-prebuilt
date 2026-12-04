@@ -1,7 +1,7 @@
-# ccache-wheel
+# ccache-bin
 
 [![PyPI](https://img.shields.io/pypi/v/ccache-bin?labelColor=454a63&color=007ec6)](https://pypi.org/project/ccache-bin/)
-[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/ccache-wheel/test.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/ccache-wheel/actions/workflows/test.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/cpp-linter/wheels/ci.yml?branch=main&label=ci&labelColor=454a63)](https://github.com/cpp-linter/wheels/actions/workflows/ci.yml)
 [![part of cpp-linter](https://img.shields.io/badge/part%20of-cpp--linter-ffc20a?labelColor=454a63)](https://cpp-linter.github.io/)
 
 [ccache](https://ccache.dev), the C/C++ compiler cache, as Python wheels on PyPI
@@ -70,16 +70,17 @@ report problems with ccache itself [upstream](https://github.com/ccache/ccache/i
 
 ## Contributing
 
-[Open an issue](https://github.com/cpp-linter/ccache-wheel/issues) for packaging bugs and feature
-requests. The [contributing guide](https://github.com/cpp-linter/.github/blob/main/CONTRIBUTING.md)
-covers setup and code style, and the [wheel runbooks](https://github.com/cpp-linter/wheels/tree/main/runbooks)
-how the wheels are built and released: a bot releases every new ccache version on its own.
+This package lives in [cpp-linter/wheels](https://github.com/cpp-linter/wheels), with the other
+C and C++ tools that cpp-linter packages as wheels.
+[Open an issue](https://github.com/cpp-linter/wheels/issues) for packaging bugs and feature
+requests, and see the [contributing guide](https://github.com/cpp-linter/wheels/blob/main/CONTRIBUTING.md)
+for how the wheels are built and released: a bot releases every new ccache version on its own.
 
 ## License
 
-The build scripts and workflows in this repository are released under the
-[MIT License](https://github.com/cpp-linter/ccache-wheel/blob/main/LICENSE). ccache, and so the
+The files in this directory are released under the
+[MIT License](https://github.com/cpp-linter/wheels/blob/main/packages/ccache-bin/LICENSE). ccache, and so the
 wheels, are under the [GNU General Public License v3.0 or later](https://ccache.dev/license.html):
 the wheels carry its license files, and every
-[release](https://github.com/cpp-linter/ccache-wheel/releases) of this repository includes the
+[release](https://github.com/cpp-linter/wheels/releases?q=ccache-bin) of ccache-bin includes the
 matching ccache source archive and its signature.

@@ -30,8 +30,8 @@ Homepage = "https://ccache.dev"
 Documentation = "https://ccache.dev/documentation.html"
 Changelog = "https://ccache.dev/releasenotes.html"
 Upstream = "https://github.com/ccache/ccache"
-Source = "https://github.com/cpp-linter/ccache-wheel"
-Issues = "https://github.com/cpp-linter/ccache-wheel/issues"
+Source = "https://github.com/cpp-linter/wheels/tree/main/packages/ccache-bin"
+Issues = "https://github.com/cpp-linter/wheels/issues"
 
 [dependency-groups]
 build = ["build", "hatch-prebuilt[minisign]>=0.3,<1"]
@@ -49,3 +49,32 @@ bypass-selection = true
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.wheel.hooks.custom]
+
+# How this repository's CI builds, tests and releases the package; see
+# scripts/_packages.py.
+[tool.wheels]
+version-file = "ccache_version.txt"
+upstream = "ccache"
+latest-command = "gh api repos/ccache/ccache/releases/latest --jq .tag_name"
+# The ccache source code goes into the GitHub release next to the wheels
+# (GPL-3.0 section 6).
+release-files-command = "python hatch_build.py source release"
+moved-from = "cpp-linter/ccache-wheel"
+# Upstream builds ccache for Windows x86_64 only. The smoke test compiles a
+# file, with cl.exe on Windows.
+msvc = true
+runners = [
+    { name = "Linux x86_64", os = "ubuntu-latest" },
+    { name = "Linux aarch64", os = "ubuntu-24.04-arm" },
+    { name = "macOS x86_64", os = "macos-15-intel" },
+    { name = "macOS arm64", os = "macos-latest" },
+    { name = "Windows x86_64 (MSVC)", os = "windows-latest" },
+]
+# The images need a C compiler too.
+containers = [
+    { name = "Alpine x86_64 (musl)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/amd64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "Alpine aarch64 (musl)", os = "ubuntu-24.04-arm", image = "alpine:3.21", platform = "linux/arm64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "manylinux2014 x86_64 (glibc 2.17)", os = "ubuntu-latest", image = "quay.io/pypa/manylinux2014_x86_64", platform = "linux/amd64", python = "/opt/python/cp312-cp312/bin/python" },
+    { name = "Alpine riscv64 (QEMU)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/riscv64", qemu = "riscv64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "Alpine s390x (QEMU)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/s390x", qemu = "s390x", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+]
