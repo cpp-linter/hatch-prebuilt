@@ -23,15 +23,19 @@ clangd --version
 | [clangd-bin](packages/clangd-bin) | clangd | [![PyPI](https://img.shields.io/pypi/v/clangd-bin?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/clangd-bin/) |
 | [llvm-cov](packages/llvm-cov) | llvm-cov, llvm-profdata | [![PyPI](https://img.shields.io/pypi/v/llvm-cov?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/llvm-cov/) |
 
+**Other tools**, repackaged unchanged from their upstream releases:
+
+| Package | Tools | |
+| --- | --- | --- |
+| [ccache-bin](packages/ccache-bin) | ccache | [![PyPI](https://img.shields.io/pypi/v/ccache-bin?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/ccache-bin/) |
+
 **Build tooling**:
 
 | Package | What it is | |
 | --- | --- | --- |
 | [hatch-prebuilt](packages/hatch-prebuilt) | The hatchling plugin that builds every wheel here from prebuilt binaries | [![PyPI](https://img.shields.io/pypi/v/hatch-prebuilt?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/hatch-prebuilt/) |
 
-Moving here from their own repositories:
-[ccache-bin](https://github.com/cpp-linter/ccache-wheel) and
-[include-what-you-use](https://github.com/cpp-linter/include-what-you-use-wheel).
+Moving here next: [include-what-you-use](https://github.com/cpp-linter/include-what-you-use-wheel).
 
 Each package's releases are tagged `<package>-v<version>`: see
 [the releases of clangd-bin](https://github.com/cpp-linter/wheels/releases?q=clangd-bin), for

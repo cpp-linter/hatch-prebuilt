@@ -30,9 +30,7 @@ WINDOWS = sys.platform == "win32"
 
 def run(*cmd: str, cwd: Path | None = None, env: dict | None = None) -> str:
     print("+", " ".join(cmd), flush=True)
-    result = subprocess.run(
-        cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False
-    )
+    result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         print(result.stdout, result.stderr, sep="\n")
         raise SystemExit(f"command failed with exit code {result.returncode}")
@@ -59,11 +57,7 @@ def main() -> int:
     scripts = Path(args.bin or sysconfig.get_path("scripts"))
     expected = scripts / ("ccache.exe" if WINDOWS else "ccache")
     found = shutil.which("ccache", path=str(scripts) + os.pathsep + os.environ["PATH"])
-    if (
-        not expected.is_file()
-        or found is None
-        or Path(found).resolve() != expected.resolve()
-    ):
+    if not expected.is_file() or found is None or Path(found).resolve() != expected.resolve():
         raise SystemExit(f"ccache is not installed in {scripts} (found {found})")
     ccache = str(expected)
 
@@ -101,9 +95,7 @@ def main() -> int:
         run(*compile_cmd, cwd=work, env=env)
         run(*compile_cmd, cwd=work, env=env)
         values = stats(ccache, env)
-        hits = values.get("direct_cache_hit", 0) + values.get(
-            "preprocessed_cache_hit", 0
-        )
+        hits = values.get("direct_cache_hit", 0) + values.get("preprocessed_cache_hit", 0)
         misses = values.get("cache_miss", 0)
         print(f"hits={hits} misses={misses}")
         if hits != 1 or misses != 1:

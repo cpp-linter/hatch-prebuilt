@@ -52,6 +52,17 @@ class Ccache(Recipe):
     name = "ccache"
     version_file = "ccache_version.txt"
     platform_variable = "CCACHE_PLATFORM"
+    # One uv target per platform: CI checks that uv picks a wheel for each.
+    uv_targets = (
+        "x86_64-manylinux_2_17",
+        "aarch64-manylinux_2_17",
+        "riscv64-unknown-linux",
+        "x86_64-unknown-linux-musl",
+        "aarch64-unknown-linux-musl",
+        "x86_64-apple-darwin",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+    )
     platforms = (
         # The macOS binary is universal (x86_64 10.15+, arm64 11.0+).
         Platform(
@@ -62,9 +73,7 @@ class Ccache(Recipe):
             "universal",
             {"archive": "tar.gz"},
         ),
-        linux(
-            "x86_64", "manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64"
-        ),
+        linux("x86_64", "manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64"),
         linux(
             "aarch64",
             "manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64",
@@ -98,20 +107,28 @@ class Ccache(Recipe):
         files = extract(self.download(upstream, f"{stem}.{kind}"), kind, stem)
         if "GPL-3.0.txt" not in files:  # the Windows archive has no copy
             source = self.download(upstream, f"ccache-{upstream}.tar.gz")
-            files["GPL-3.0.txt"] = extract(source, "tar.gz", f"ccache-{upstream}")[
-                "GPL-3.0.txt"
-            ]
+            files["GPL-3.0.txt"] = extract(source, "tar.gz", f"ccache-{upstream}")["GPL-3.0.txt"]
         binary = f"ccache{platform.exe}"
         return Staged(
             scripts={binary: files[binary]},
-            licenses={
-                name: files[name]
-                for name in ("GPL-3.0.txt", "LICENSE.md")
-                if name in files
-            },
-            data={"share/man/man1/ccache.1": files["ccache.1"]}
-            if "ccache.1" in files
-            else {},
+            licenses={name: files[name] for name in ("GPL-3.0.txt", "LICENSE.md") if name in files},
+            data={"share/man/man1/ccache.1": files["ccache.1"]} if "ccache.1" in files else {},
+        )
+
+    def release_notes(self, version: str) -> str:
+        """The release links the upstream release notes, the signed binaries
+        and the source code attached to it (GPL-3.0 section 6)."""
+        upstream = self.upstream_version(version)
+        anchor = upstream.replace(".", "_")
+        return (
+            f"Python wheels of [ccache {upstream}]"
+            f"(https://ccache.dev/releasenotes.html#_ccache_{anchor}), repackaged unchanged"
+            " from the [signed upstream binaries]"
+            f"(https://github.com/ccache/ccache/releases/tag/v{upstream}).\n\n"
+            f"```bash\npip install ccache-bin=={version}\n```\n\n"
+            f"The wheels are on [PyPI](https://pypi.org/project/ccache-bin/{version}/) and"
+            " attached below, together with the corresponding ccache source code"
+            f" (`ccache-{upstream}.tar.gz` and its `.minisig` signature).\n"
         )
 
     def commands(self):
