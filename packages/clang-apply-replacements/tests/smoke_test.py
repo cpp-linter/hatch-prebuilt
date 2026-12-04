@@ -71,11 +71,7 @@ def check_installed(llvm: str, bin_dir: str | None) -> str:
     scripts = Path(bin_dir or sysconfig.get_path("scripts"))
     expected = scripts / (f"{TOOL}.exe" if WINDOWS else TOOL)
     found = shutil.which(TOOL, path=str(scripts) + os.pathsep + os.environ["PATH"])
-    if (
-        not expected.is_file()
-        or found is None
-        or Path(found).resolve() != expected.resolve()
-    ):
+    if not expected.is_file() or found is None or Path(found).resolve() != expected.resolve():
         raise SystemExit(f"{TOOL} on PATH is {found}, expected {expected}")
     out = run(found, "--version")
     if not re.search(rf"version (?<![\d.]){re.escape(llvm)}(?![\d.])", out):
