@@ -56,11 +56,7 @@ def check_installed(llvm: str, bin_dir: str | None) -> str:
     scripts = Path(bin_dir or sysconfig.get_path("scripts"))
     expected = scripts / (f"{TOOL}.exe" if WINDOWS else TOOL)
     found = shutil.which(TOOL, path=str(scripts) + os.pathsep + os.environ["PATH"])
-    if (
-        not expected.is_file()
-        or found is None
-        or Path(found).resolve() != expected.resolve()
-    ):
+    if not expected.is_file() or found is None or Path(found).resolve() != expected.resolve():
         raise SystemExit(f"{TOOL} on PATH is {found}, expected {expected}")
     out = run(found, "--version")
     if f"LLVM version {llvm}" not in out:
@@ -77,9 +73,7 @@ def check_unused_include(tool: str, work: Path) -> None:
     changes = [line.strip() for line in out.splitlines() if line.strip()]
     if changes != ['- "unused.h" @Line:3']:
         raise SystemExit(f"unexpected changes, expected only unused.h to go:\n{out}")
-    print(
-        "ok: clang-include-cleaner finds the unused include, with the builtin headers"
-    )
+    print("ok: clang-include-cleaner finds the unused include, with the builtin headers")
 
 
 def main() -> int:

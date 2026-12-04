@@ -30,8 +30,8 @@ dynamic = ["version", "scripts"]
 Documentation = "https://clangd.llvm.org/design/include-cleaner"
 "clang-tidy check" = "https://clang.llvm.org/extra/clang-tidy/checks/misc/include-cleaner.html"
 Binaries = "https://github.com/cpp-linter/clang-tools-static-binaries"
-Source = "https://github.com/cpp-linter/clang-include-cleaner-wheel"
-Issues = "https://github.com/cpp-linter/clang-include-cleaner-wheel/issues"
+Source = "https://github.com/cpp-linter/wheels/tree/main/packages/clang-include-cleaner"
+Issues = "https://github.com/cpp-linter/wheels/issues"
 
 [dependency-groups]
 build = ["build", "hatch-prebuilt>=0.3,<1"]
@@ -51,3 +51,8 @@ bypass-selection = true
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.wheel.hooks.prebuilt]
+
+# How this repository's CI builds, tests and releases the package; see
+# scripts/_packages.py. The defaults fit a tool from the static binaries.
+[tool.wheels]
+moved-from = "cpp-linter/clang-include-cleaner-wheel"
