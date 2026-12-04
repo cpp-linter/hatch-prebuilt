@@ -18,8 +18,16 @@ clangd --version
 
 | Package | Tools | |
 | --- | --- | --- |
+| [clang-apply-replacements](packages/clang-apply-replacements) | clang-apply-replacements | [![PyPI](https://img.shields.io/pypi/v/clang-apply-replacements?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/clang-apply-replacements/) |
+| [clang-include-cleaner](packages/clang-include-cleaner) | clang-include-cleaner | [![PyPI](https://img.shields.io/pypi/v/clang-include-cleaner?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/clang-include-cleaner/) |
 | [clangd-bin](packages/clangd-bin) | clangd | [![PyPI](https://img.shields.io/pypi/v/clangd-bin?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/clangd-bin/) |
 | [llvm-cov](packages/llvm-cov) | llvm-cov, llvm-profdata | [![PyPI](https://img.shields.io/pypi/v/llvm-cov?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/llvm-cov/) |
+
+**Other tools**, repackaged unchanged from their upstream releases:
+
+| Package | Tools | |
+| --- | --- | --- |
+| [ccache-bin](packages/ccache-bin) | ccache | [![PyPI](https://img.shields.io/pypi/v/ccache-bin?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/ccache-bin/) |
 
 **Build tooling**:
 
@@ -27,11 +35,7 @@ clangd --version
 | --- | --- | --- |
 | [hatch-prebuilt](packages/hatch-prebuilt) | The hatchling plugin that builds every wheel here from prebuilt binaries | [![PyPI](https://img.shields.io/pypi/v/hatch-prebuilt?label=&labelColor=454a63&color=007ec6)](https://pypi.org/project/hatch-prebuilt/) |
 
-Moving here from their own repositories:
-[clang-include-cleaner](https://github.com/cpp-linter/clang-include-cleaner-wheel),
-[clang-apply-replacements](https://github.com/cpp-linter/clang-apply-replacements-wheel),
-[ccache-bin](https://github.com/cpp-linter/ccache-wheel) and
-[include-what-you-use](https://github.com/cpp-linter/include-what-you-use-wheel).
+Moving here next: [include-what-you-use](https://github.com/cpp-linter/include-what-you-use-wheel).
 
 Each package's releases are tagged `<package>-v<version>`: see
 [the releases of clangd-bin](https://github.com/cpp-linter/wheels/releases?q=clangd-bin), for

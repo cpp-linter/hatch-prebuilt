@@ -1,0 +1,80 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-prebuilt[minisign]>=0.3,<1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ccache-bin"
+description = "ccache, the C/C++ compiler cache, packaged as Python wheels"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+# Staged from the upstream archives by hatch_build.py during the build.
+license-files = ["upstream/GPL-3.0.txt", "upstream/LICENSE.md"]
+authors = [{ name = "Joel Rosdahl and the ccache contributors" }]
+maintainers = [{ name = "Xianpeng Shen", email = "xianpeng.shen@gmail.com" }]
+keywords = ["ccache", "compiler", "cache", "c", "c++", "build"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C",
+    "Programming Language :: C++",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Compilers",
+]
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://ccache.dev"
+Documentation = "https://ccache.dev/documentation.html"
+Changelog = "https://ccache.dev/releasenotes.html"
+Upstream = "https://github.com/ccache/ccache"
+Source = "https://github.com/cpp-linter/wheels/tree/main/packages/ccache-bin"
+Issues = "https://github.com/cpp-linter/wheels/issues"
+
+[dependency-groups]
+build = ["build", "hatch-prebuilt[minisign]>=0.3,<1"]
+dev = [{ include-group = "build" }, "pre-commit"]
+
+# hatch_build.py (with hatch-prebuilt) sets the version from
+# ccache_version.txt, downloads and verifies the upstream ccache files
+# (metadata hook), then puts the binary and its man page into the wheel
+# (build hook).
+[tool.hatch.metadata.hooks.custom]
+
+[tool.hatch.build.targets.wheel]
+# Only the files added by the build hook, plus the license files.
+bypass-selection = true
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+# How this repository's CI builds, tests and releases the package; see
+# scripts/_packages.py.
+[tool.wheels]
+version-file = "ccache_version.txt"
+upstream = "ccache"
+latest-command = "gh api repos/ccache/ccache/releases/latest --jq .tag_name"
+# The ccache source code goes into the GitHub release next to the wheels
+# (GPL-3.0 section 6).
+release-files-command = "python hatch_build.py source release"
+moved-from = "cpp-linter/ccache-wheel"
+# Upstream builds ccache for Windows x86_64 only. The smoke test compiles a
+# file, with cl.exe on Windows.
+msvc = true
+runners = [
+    { name = "Linux x86_64", os = "ubuntu-latest" },
+    { name = "Linux aarch64", os = "ubuntu-24.04-arm" },
+    { name = "macOS x86_64", os = "macos-15-intel" },
+    { name = "macOS arm64", os = "macos-latest" },
+    { name = "Windows x86_64 (MSVC)", os = "windows-latest" },
+]
+# The images need a C compiler too.
+containers = [
+    { name = "Alpine x86_64 (musl)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/amd64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "Alpine aarch64 (musl)", os = "ubuntu-24.04-arm", image = "alpine:3.21", platform = "linux/arm64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "manylinux2014 x86_64 (glibc 2.17)", os = "ubuntu-latest", image = "quay.io/pypa/manylinux2014_x86_64", platform = "linux/amd64", python = "/opt/python/cp312-cp312/bin/python" },
+    { name = "Alpine riscv64 (QEMU)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/riscv64", qemu = "riscv64", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+    { name = "Alpine s390x (QEMU)", os = "ubuntu-latest", image = "alpine:3.21", platform = "linux/s390x", qemu = "s390x", setup = "apk add --no-cache python3 gcc musl-dev", python = "python3" },
+]
