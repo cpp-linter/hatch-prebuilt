@@ -46,6 +46,8 @@ cmake -B build -DCMAKE_CXX_INCLUDE_WHAT_YOU_USE=include-what-you-use
 | `include-what-you-use` | the IWYU binary (`include_what_you_use/data/bin/`) |
 | `iwyu_tool.py`, `fix_includes.py` | the upstream helper scripts, with the environment's Python; `iwyu_tool.py` uses the binary of this wheel unless `IWYU_BINARY` is set |
 
+On Windows, pip installs these two as `iwyu_tool` and `fix_includes`: it drops the `.py`.
+
 Everything else stays together in the `include_what_you_use` package, under `data/`: clang's
 builtin headers (`lib/clang/<LLVM major>/include/`, where the binary looks for them), the
 upstream mapping files for `--mapping_file` (`share/include-what-you-use/*.imp`) and the man

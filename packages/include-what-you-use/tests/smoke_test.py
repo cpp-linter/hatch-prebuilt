@@ -53,7 +53,12 @@ def run(*cmd: str, cwd: Path | None = None, stdin: str | None = None) -> str:
 
 
 def which(name: str, scripts: Path) -> Path:
-    command = name + (".exe" if WINDOWS else "")
+    commands = [name]
+    if WINDOWS:
+        # pip drops a .py extension, so the launcher of iwyu_tool.py is
+        # iwyu_tool.exe; other installers may keep it: iwyu_tool.py.exe.
+        commands = list(dict.fromkeys([name.removesuffix(".py") + ".exe", name + ".exe"]))
+    command = next((c for c in commands if (scripts / c).is_file()), commands[0])
     expected = scripts / command
     # By the full name: on Windows, shutil.which() does not add .exe to a name
     # that has an extension already, like iwyu_tool.py.
